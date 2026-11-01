@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { PptxSlideThumbnailItem } from '@extend-ai/react-pptx'
 
 type Props = {
@@ -8,6 +9,17 @@ type Props = {
 
 export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
   const count = thumbnails.length
+  const itemRefs = useRef(new Map<number, HTMLButtonElement>())
+
+  // Keep keyboard focus on the current slide so the active gold frame is the only indicator.
+  useEffect(() => {
+    const active = itemRefs.current.get(currentIndex)
+    if (!active) return
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused.classList.contains('filmstrip-item') && focused !== active) {
+      active.focus({ preventScroll: true })
+    }
+  }, [currentIndex])
 
   return (
     <aside className="filmstrip" aria-label="Slide previews">
@@ -27,6 +39,11 @@ export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
               key={thumbnail.slideIndex}
               type="button"
               role="listitem"
+              data-slide-index={thumbnail.slideIndex}
+              ref={(node) => {
+                if (node) itemRefs.current.set(thumbnail.slideIndex, node)
+                else itemRefs.current.delete(thumbnail.slideIndex)
+              }}
               className={`filmstrip-item ${active ? 'is-active' : ''}`}
               onClick={() => onSelect(thumbnail.slideIndex)}
               aria-current={active ? 'true' : undefined}

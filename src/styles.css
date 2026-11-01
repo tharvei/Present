@@ -312,6 +312,18 @@ button {
   border: none;
   background: transparent;
   text-align: left;
+  outline: none;
+}
+
+.filmstrip-item:focus,
+.filmstrip-item:focus-visible {
+  outline: none;
+}
+
+/* Single selection chrome: gold frame only (no browser blue focus ring). */
+.filmstrip-item:focus-visible .filmstrip-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .filmstrip-index {
@@ -547,7 +559,7 @@ button {
     grid-template-rows: auto 1fr;
   }
 
-  .filmstrip:not(.is-collapsed) {
+  .filmstrip {
     width: 100%;
     max-height: 140px;
     border-right: none;
