@@ -525,8 +525,8 @@ button {
 }
 
 .stage-frame--oss .rpv-workspace {
-  min-height: 100% !important;
-  max-height: none !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
   height: 100% !important;
 }
 
@@ -534,12 +534,15 @@ button {
 .stage-frame--oss .rpv-status {
   background: var(--stage-matte) !important;
   height: 100%;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 .stage-frame--oss .rpv-viewport.pptx-stage-viewport,
 .stage-frame--oss .pptx-stage-viewport {
   width: 100%;
   height: 100% !important;
+  max-height: 100%;
   min-height: 0;
   padding: 0 !important;
   overflow: hidden;
@@ -547,8 +550,11 @@ button {
   place-items: center;
 }
 
+/* Keep native slide aspect; Extend fit-page already uses min(width,height) scale. */
 .stage-frame--oss .rpv-viewport [data-rpv-slide-wrapper] {
   margin: 0 !important;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .stage-loading {
@@ -732,12 +738,24 @@ button {
   inset: 0;
   z-index: 1;
   overflow: hidden;
+  display: grid;
+  place-items: center;
   background: var(--stage-matte);
 }
 
-.hifi-stage > * {
-  width: 100% !important;
-  height: 100% !important;
+/* Viewport for the contain-fitted slide (native aspect, no stretch). */
+.hifi-stage-scaler {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.hifi-stage-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
 }
 
 .cameo-slot {
