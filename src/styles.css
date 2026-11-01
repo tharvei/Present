@@ -225,6 +225,12 @@ button {
   background: var(--ghost-hover-bg);
 }
 
+.ghost-btn.is-pressed {
+  color: var(--ink);
+  background: var(--chip-active-bg);
+  border-color: var(--chip-active-border);
+}
+
 .primary-btn {
   appearance: none;
   border: none;
@@ -380,6 +386,7 @@ button {
 }
 
 .stage {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -387,6 +394,29 @@ button {
   place-items: stretch;
   padding: 0;
   background: var(--stage-matte);
+}
+
+.stage--pointer-on,
+.stage--pointer-on * {
+  cursor: none !important;
+}
+
+.stage-pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: color-mix(in srgb, var(--accent) 88%, #ff3b30);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 20;
+  will-change: transform;
 }
 
 .stage-frame {

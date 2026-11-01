@@ -24,6 +24,7 @@ type OpenDeck = {
 export default function App() {
   const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
+  const [pointerEnabled, setPointerEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
@@ -140,6 +141,17 @@ export default function App() {
         </div>
         <div className="titlebar-actions">
           <ThemeControl value={themePreference} onChange={setThemePreference} />
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${pointerEnabled ? 'is-pressed' : ''}`}
+              onClick={() => setPointerEnabled((v) => !v)}
+              aria-pressed={pointerEnabled}
+              title="High-visibility pointer on the stage"
+            >
+              Pointer
+            </button>
+          )}
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
@@ -168,6 +180,7 @@ export default function App() {
             source={deck.source}
             fileName={deck.fileName}
             filmstripCollapsed={filmstripCollapsed}
+            pointerEnabled={pointerEnabled}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onError={(message) => setError(message)}
             onParsed={(presentation) => {

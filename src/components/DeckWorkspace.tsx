@@ -8,12 +8,14 @@ import {
 import '@extend-ai/react-pptx/styles.css'
 import { CameoSlot } from './CameoSlot'
 import { Filmstrip } from './Filmstrip'
+import { StagePointer } from './StagePointer'
 import { DEFAULT_CAMEO } from '@/lib/cameo'
 
 type Props = {
   source: ArrayBuffer
   fileName: string
   filmstripCollapsed: boolean
+  pointerEnabled: boolean
   onToggleFilmstrip: () => void
   onParsed?: (presentation: ParsedPresentation) => void
   onError?: (message: string) => void
@@ -23,6 +25,7 @@ export function DeckWorkspace({
   source,
   fileName,
   filmstripCollapsed,
+  pointerEnabled,
   onToggleFilmstrip,
   onParsed,
   onError,
@@ -137,7 +140,11 @@ export function DeckWorkspace({
           }}
         />
       )}
-      <div className="stage" aria-label={`${fileName} — slide ${currentIndex + 1}`}>
+      <StagePointer
+        enabled={pointerEnabled}
+        className="stage"
+        aria-label={`${fileName} — slide ${currentIndex + 1}`}
+      >
         <div className="stage-frame stage-frame--oss" ref={stageRef}>
           <ReactPptxViewer
             ref={viewer.ref}
@@ -166,7 +173,7 @@ export function DeckWorkspace({
           />
           <CameoSlot config={DEFAULT_CAMEO} />
         </div>
-      </div>
+      </StagePointer>
     </>
   )
 }
