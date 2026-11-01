@@ -14,8 +14,10 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import {
+  GOOGLE_SLIDES_SHARE_HINT,
   googleSlidesDisplayName,
-  googleSlidesExportPptxUrl,
+  googleSlidesExportPptxUrls,
+  isPptxZip,
   parseGoogleSlidesUrl,
 } from '../src/lib/google-slides'
 
@@ -290,55 +292,65 @@ ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => 
   const ref = parseGoogleSlidesUrl(rawUrl)
   if (!ref) {
     throw new Error(
-      'Unrecognized Google Slides URL. Use a Share link like https://docs.google.com/presentation/d/FILE_ID/…',
+      'Unrecognized Google Slides URL. Use a Share / Drive link like https://docs.google.com/presentation/d/FILE_ID/… or https://drive.google.com/file/d/FILE_ID/…',
     )
   }
 
-  let exportUrl: string
+  let exportUrls: string[]
   try {
-    exportUrl = googleSlidesExportPptxUrl(ref)
+    exportUrls = googleSlidesExportPptxUrls(ref)
   } catch (err) {
     throw err instanceof Error ? err : new Error(String(err))
   }
 
-  const response = await fetch(exportUrl, {
-    redirect: 'follow',
-    headers: {
-      // Prefer the binary PPTX; Google still may return HTML for auth walls.
-      Accept: 'application/vnd.openxmlformats-officedocument.presentationml.presentation,application/octet-stream,*/*',
-    },
-  })
+  const headers = {
+    Accept:
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation,application/octet-stream,*/*',
+    'User-Agent':
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new Error(
-      'Google blocked the export (sign-in required). Share the deck as “Anyone with the link”, or download PPTX from Google Slides (File → Download) and open the file. OAuth for private decks is not wired yet — see docs/google-slides.md.',
+  let lastStatus = 0
+  let sawAuthWall = false
+
+  for (const exportUrl of exportUrls) {
+    const response = await fetch(exportUrl, { redirect: 'follow', headers })
+    lastStatus = response.status
+
+    // Restricted decks often return 401/403; some share states surface as 404 on export.
+    if (response.status === 401 || response.status === 403 || response.status === 404) {
+      sawAuthWall = true
+      continue
+    }
+    if (!response.ok) continue
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (!isPptxZip(buffer)) {
+      sawAuthWall = true
+      continue
+    }
+
+    const disposition = response.headers.get('content-disposition') ?? ''
+    const titleMatch =
+      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
+    const rawTitle = decodeURIComponent(
+      (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
     )
-  }
-  if (!response.ok) {
-    throw new Error(`Google Slides export failed (HTTP ${response.status}).`)
+
+    return {
+      bytes: new Uint8Array(buffer),
+      fileId: ref.fileId,
+      sourceUrl: ref.sourceUrl,
+      fileName: googleSlidesDisplayName(ref, rawTitle || undefined),
+    }
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer())
-  if (buffer.byteLength < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
-    // HTML login / interstitials start with `<` — not a ZIP/PPTX.
-    throw new Error(
-      'Google returned a web page instead of a PPTX. Share the deck as “Anyone with the link” (Viewer), or download PPTX from Google Slides and open the file. Private OAuth is documented in docs/google-slides.md.',
-    )
+  if (sawAuthWall || lastStatus === 401 || lastStatus === 403 || lastStatus === 404) {
+    throw new Error(GOOGLE_SLIDES_SHARE_HINT)
   }
-
-  const disposition = response.headers.get('content-disposition') ?? ''
-  const titleMatch =
-    /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
-  const rawTitle = decodeURIComponent(
-    (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
+  throw new Error(
+    `Google Slides export failed (HTTP ${lastStatus || 'unknown'}). ${GOOGLE_SLIDES_SHARE_HINT}`,
   )
-
-  return {
-    bytes: new Uint8Array(buffer),
-    fileId: ref.fileId,
-    sourceUrl: ref.sourceUrl,
-    fileName: googleSlidesDisplayName(ref, rawTitle || undefined),
-  }
 })
 
 ipcMain.handle('present:toggle-fullscreen', () => {

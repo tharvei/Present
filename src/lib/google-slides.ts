@@ -12,7 +12,8 @@ export type GoogleSlidesRef = {
   sourceUrl: string
 }
 
-const BARE_ID = /^[a-zA-Z0-9_-]{25,}$/
+/** Google file IDs are usually 25–44 chars; allow a slightly wider band. */
+const FILE_ID = /^[a-zA-Z0-9_-]{20,128}$/
 
 export function isGoogleSlidesUrl(input: string): boolean {
   return parseGoogleSlidesUrl(input) !== null
@@ -22,12 +23,8 @@ export function parseGoogleSlidesUrl(input: string): GoogleSlidesRef | null {
   const trimmed = input.trim()
   if (!trimmed) return null
 
-  if (BARE_ID.test(trimmed) && !/[/:.]/.test(trimmed)) {
-    return {
-      fileId: trimmed,
-      kind: 'file',
-      sourceUrl: `https://docs.google.com/presentation/d/${trimmed}/edit`,
-    }
+  if (FILE_ID.test(trimmed) && !/[/:.]/.test(trimmed)) {
+    return fileRef(trimmed)
   }
 
   let url: URL
@@ -38,43 +35,73 @@ export function parseGoogleSlidesUrl(input: string): GoogleSlidesRef | null {
   }
 
   const host = url.hostname.toLowerCase()
-  if (host !== 'docs.google.com' && host !== 'drive.google.com') return null
-
-  const pathMatch = url.pathname.match(/\/presentation\/d\/(e\/)?([a-zA-Z0-9_-]+)/)
-  if (pathMatch) {
-    const published = Boolean(pathMatch[1])
-    const fileId = pathMatch[2]
-    return {
-      fileId,
-      kind: published ? 'published' : 'file',
-      sourceUrl: published
-        ? `https://docs.google.com/presentation/d/e/${fileId}/pub`
-        : `https://docs.google.com/presentation/d/${fileId}/edit`,
-    }
+  if (
+    host !== 'docs.google.com' &&
+    host !== 'drive.google.com' &&
+    host !== 'drive.usercontent.google.com'
+  ) {
+    return null
   }
 
-  if (host === 'drive.google.com') {
-    const id = url.searchParams.get('id')
-    if (id && BARE_ID.test(id)) {
+  // /presentation/d/FILE_ID/… or /presentation/d/e/PUB_ID/…
+  const presentationMatch = url.pathname.match(
+    /\/presentation\/d\/(?:(e)\/)?([a-zA-Z0-9_-]+)/i,
+  )
+  if (presentationMatch) {
+    const published = Boolean(presentationMatch[1])
+    const fileId = presentationMatch[2]
+    if (!FILE_ID.test(fileId)) return null
+    if (published) {
       return {
-        fileId: id,
-        kind: 'file',
-        sourceUrl: `https://docs.google.com/presentation/d/${id}/edit`,
+        fileId,
+        kind: 'published',
+        sourceUrl: `https://docs.google.com/presentation/d/e/${fileId}/pub`,
       }
     }
+    return fileRef(fileId)
+  }
+
+  // Drive file links: /file/d/FILE_ID/…
+  const fileMatch = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i)
+  if (fileMatch && FILE_ID.test(fileMatch[1])) {
+    return fileRef(fileMatch[1])
+  }
+
+  // open?id= / uc?id= / any ?id= query on Drive/Docs hosts
+  const queryId = url.searchParams.get('id')
+  if (queryId && FILE_ID.test(queryId)) {
+    return fileRef(queryId)
   }
 
   return null
 }
 
-/** PPTX export endpoint used by File → Download → Microsoft PowerPoint. */
-export function googleSlidesExportPptxUrl(ref: GoogleSlidesRef): string {
+function fileRef(fileId: string): GoogleSlidesRef {
+  return {
+    fileId,
+    kind: 'file',
+    sourceUrl: `https://docs.google.com/presentation/d/${fileId}/edit`,
+  }
+}
+
+/** Ordered PPTX export candidates (path form first — matches File → Download). */
+export function googleSlidesExportPptxUrls(ref: GoogleSlidesRef): string[] {
   if (ref.kind === 'published') {
     throw new Error(
       'Published /d/e/ links cannot be exported as PPTX. Open the deck in Google Slides and copy the Share link (…/presentation/d/FILE_ID/…).',
     )
   }
-  return `https://docs.google.com/presentation/d/${ref.fileId}/export/pptx`
+  const id = encodeURIComponent(ref.fileId)
+  return [
+    `https://docs.google.com/presentation/d/${id}/export/pptx`,
+    `https://docs.google.com/presentation/d/${id}/export?format=pptx`,
+    `https://docs.google.com/feeds/download/presentations/Export?id=${id}&exportFormat=pptx`,
+  ]
+}
+
+/** @deprecated Prefer googleSlidesExportPptxUrls — kept for call sites that want the primary URL. */
+export function googleSlidesExportPptxUrl(ref: GoogleSlidesRef): string {
+  return googleSlidesExportPptxUrls(ref)[0]
 }
 
 export function googleSlidesDisplayName(ref: GoogleSlidesRef, titleHint?: string): string {
@@ -88,3 +115,11 @@ export function googleSlidesRecentLabel(sourceUrl: string): string | null {
   if (!ref) return null
   return `Slides · ${ref.fileId.slice(0, 10)}…`
 }
+
+export function isPptxZip(bytes: Uint8Array): boolean {
+  return bytes.byteLength >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
+}
+
+/** Shared copy when Google refuses anonymous export (restricted / not shared). */
+export const GOOGLE_SLIDES_SHARE_HINT =
+  'This deck is not shared for anonymous download. In Google Slides → Share → General access → “Anyone with the link” (Viewer), then try again — or File → Download → Microsoft PowerPoint (.pptx) and Open the file. OAuth for private decks is not wired yet (docs/google-slides.md).'

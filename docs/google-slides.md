@@ -22,10 +22,12 @@ Export uses the same Microsoft PowerPoint pipeline as **File → Download → Mi
 
 ## Private decks (no OAuth yet)
 
-If Google returns a login page or HTTP 401/403:
+If Google returns a login page or HTTP 401/403/404 on export:
 
 1. **Preferred today:** In Google Slides use **File → Download → Microsoft PowerPoint (.pptx)**, then Present → **Open** the file.
 2. Or temporarily share **Anyone with the link** (Viewer), open in Present, then revoke sharing.
+
+`?usp=sharing` on an edit link does **not** mean the deck is public — General access must be **Anyone with the link**. Restricted decks fail anonymous PPTX export even when you can open them while signed in.
 
 ### Future OAuth path (not implemented)
 
