@@ -110,7 +110,7 @@ export function HiFiStage({ source, slideIndex, onSlideCount, onError }: Props) 
 
   return (
     <div className="hifi-stage" ref={frameRef}>
-      <div className="hifi-stage-scaler" ref={scalerRef}>
+      <div className="hifi-stage-scaler" data-present-slide ref={scalerRef}>
         <div className="hifi-stage-host" ref={hostRef} />
       </div>
     </div>
