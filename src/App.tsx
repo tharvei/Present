@@ -32,6 +32,7 @@ import {
   storeTheme,
   type ThemePreference,
 } from '@/lib/theme'
+import presentIcon from '@/assets/present-icon.png'
 
 function fileNameFromPath(filePath: string): string {
   return filePath.split(/[/\\]/).pop() ?? 'deck.pptx'
@@ -488,6 +489,14 @@ export default function App() {
         ) : (
           <main className="empty-state">
             <div className="empty-copy">
+              <img
+                className="empty-logo"
+                src={presentIcon}
+                alt=""
+                width={64}
+                height={64}
+                draggable={false}
+              />
               <h1 className="empty-brand">Present</h1>
               <p className="empty-lead">
                 Full-window slides. Stay on this screen. Click a preview to jump.
@@ -517,7 +526,6 @@ export default function App() {
                 </button>
               </div>
               <p className="empty-hint">⌘O open · ⌘⇧O Slides URL · arrows navigate · F fullscreen</p>
-              <p className="empty-hint">Sample: samples/demo.pptx</p>
             </div>
             <p className="empty-credit">By Trygve Harvei, 2026 MIT License</p>
             <div className="empty-glow" aria-hidden />
