@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactPptxViewer,
   usePptxViewer,
@@ -28,6 +28,7 @@ export function DeckWorkspace({
   onError,
 }: Props) {
   const viewer = usePptxViewer()
+  const stageRef = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
 
@@ -74,6 +75,28 @@ export function DeckWorkspace({
     return () => window.removeEventListener('keydown', onKey)
   }, [viewer.controller, slideCount, onToggleFilmstrip])
 
+  // Keep contain-fit when the stage size changes (window resize, filmstrip toggle).
+  useEffect(() => {
+    const node = stageRef.current
+    if (!node) return
+
+    let frame = 0
+    const refit = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        void viewer.controller?.setZoom('fit-page')
+      })
+    }
+
+    const observer = new ResizeObserver(refit)
+    observer.observe(node)
+    refit()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [viewer.controller, filmstripCollapsed, slideCount])
+
   return (
     <>
       <Filmstrip
@@ -87,22 +110,27 @@ export function DeckWorkspace({
         onToggle={onToggleFilmstrip}
       />
       <div className="stage" aria-label={`${fileName} — slide ${currentIndex + 1}`}>
-        <div className="stage-frame stage-frame--oss">
+        <div className="stage-frame stage-frame--oss" ref={stageRef}>
           <ReactPptxViewer
             ref={viewer.ref}
             source={source}
             mode="slide"
             slideIndex={currentIndex}
-            defaultZoom="fit-page"
+            zoom="fit-page"
+            height="100%"
             showToolbar={false}
             showThumbnails={false}
             showNotes={false}
             showSlideLabels={false}
             className="pptx-stage-viewer"
             viewportClassName="pptx-stage-viewport"
+            onReady={() => {
+              void viewer.controller?.setZoom('fit-page')
+            }}
             onLoad={(presentation) => {
               setSlideCount(presentation.document.slides.length)
               onParsed?.(presentation)
+              void viewer.controller?.setZoom('fit-page')
             }}
             onSlideChange={(index) => setCurrentIndex(index)}
             onError={(err) => onError?.(err.message)}

@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
+import { ThemeControl } from './components/ThemeControl'
 import { warmPptxEngine } from './lib/pptx-engine'
+import {
+  applyResolvedTheme,
+  readStoredTheme,
+  resolveTheme,
+  storeTheme,
+  type ThemePreference,
+} from '@/lib/theme'
 
 function fileNameFromPath(filePath: string): string {
   return filePath.split(/[/\\]/).pop() ?? 'deck.pptx'
@@ -18,7 +26,20 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+
+  useEffect(() => {
+    const apply = () => applyResolvedTheme(resolveTheme(themePreference))
+    apply()
+    storeTheme(themePreference)
+
+    if (themePreference !== 'system') return
+    const mq = window.matchMedia('(prefers-color-scheme: light)')
+    const onChange = () => apply()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [themePreference])
 
   useEffect(() => {
     if (!hasPresentApi) {
@@ -77,7 +98,6 @@ export default function App() {
       setFilmstripCollapsed((v) => !v)
     })
 
-    // Register listeners first, then ask main for any queued path (PRESENT_OPEN / early Open).
     void window.present.ready().then((queued) => {
       if (queued) void loadPath(queued)
     })
@@ -93,7 +113,6 @@ export default function App() {
       setError('Present bridge unavailable.')
       return
     }
-    // Dialog emits present:file-opened via main; avoid a double load here.
     await window.present.openDialog()
   }
 
@@ -105,6 +124,7 @@ export default function App() {
           {deck && <span className="deck-name">{deck.fileName}</span>}
         </div>
         <div className="titlebar-actions">
+          <ThemeControl value={themePreference} onChange={setThemePreference} />
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
