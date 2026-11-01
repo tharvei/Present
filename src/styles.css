@@ -865,11 +865,11 @@ button {
 
 .empty-logo {
   display: block;
-  width: 4rem;
-  height: 4rem;
-  margin: 0 auto 1rem;
+  width: 8rem;
+  height: 8rem;
+  margin: 0 auto 1.15rem;
   object-fit: contain;
-  border-radius: 0.9rem;
+  border-radius: 1.35rem;
   user-select: none;
   -webkit-user-drag: none;
 }
