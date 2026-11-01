@@ -1,122 +1,192 @@
 import { useEffect, useState } from 'react'
-import { Filmstrip } from './components/Filmstrip'
-import { Stage } from './components/Stage'
-import { parsePptx } from './lib/pptx'
-import type { Presentation } from './lib/pptx/types'
+import { DeckWorkspace } from './components/DeckWorkspace'
+import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
+import { ThemeControl } from './components/ThemeControl'
+import { warmPptxEngine } from './lib/pptx-engine'
+import {
+  applyResolvedTheme,
+  readStoredTheme,
+  resolveTheme,
+  storeTheme,
+  type ThemePreference,
+} from '@/lib/theme'
 
 function fileNameFromPath(filePath: string): string {
   return filePath.split(/[/\\]/).pop() ?? 'deck.pptx'
 }
 
+type OpenDeck = {
+  filePath: string
+  fileName: string
+  source: ArrayBuffer
+}
+
 export default function App() {
-  const [presentation, setPresentation] = useState<Presentation | null>(null)
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
+  const [pointerEnabled, setPointerEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [engineReady, setEngineReady] = useState(false)
+  const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
+  const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+
+  useEffect(() => {
+    const apply = () => applyResolvedTheme(resolveTheme(themePreference))
+    apply()
+    storeTheme(themePreference)
+
+    if (themePreference !== 'system') return
+    const mq = window.matchMedia('(prefers-color-scheme: light)')
+    const onChange = () => apply()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [themePreference])
+
+  useEffect(() => {
+    if (!hasPresentApi) {
+      setError('Present bridge failed to load (preload). Restart the app.')
+      return
+    }
+
+    let cancelled = false
+    void warmPptxEngine()
+      .then(() => {
+        if (!cancelled) setEngineReady(true)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to initialize PPTX engine.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [hasPresentApi])
 
   async function loadPath(filePath: string) {
+    if (!window.present) {
+      setError('Present bridge unavailable.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
-      const buffer = await window.present.readFile(filePath)
-      const deck = await parsePptx(buffer, {
+      const bytes = await window.present.readFile(filePath)
+      const copy = new Uint8Array(bytes.byteLength)
+      copy.set(bytes)
+      const source = copy.buffer
+      setDeck({
         filePath,
         fileName: fileNameFromPath(filePath),
+        source,
       })
-      if (deck.slides.length === 0) {
-        setError('No slides found in this file.')
-        setPresentation(null)
-        return
-      }
-      setPresentation(deck)
-      setCurrentIndex(0)
+      console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
-      setPresentation(null)
+      setDeck(null)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
+    if (!window.present) return
+
     const offFile = window.present.onFileOpened((filePath) => {
       void loadPath(filePath)
     })
     const offStrip = window.present.onToggleFilmstrip(() => {
       setFilmstripCollapsed((v) => !v)
     })
+
+    void window.present.ready().then((queued) => {
+      if (queued) void loadPath(queued)
+    })
+
     return () => {
       offFile()
       offStrip()
     }
   }, [])
 
-  useEffect(() => {
-    if (!presentation) return
-
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
-        e.preventDefault()
-        setCurrentIndex((i) => Math.min(i + 1, (presentation?.slides.length ?? 1) - 1))
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault()
-        setCurrentIndex((i) => Math.max(i - 1, 0))
-      } else if (e.key === 'Home') {
-        setCurrentIndex(0)
-      } else if (e.key === 'End' && presentation) {
-        setCurrentIndex(presentation.slides.length - 1)
-      } else if (e.key === 'f' || e.key === 'F') {
-        void window.present.toggleFullscreen()
-      } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setFilmstripCollapsed((v) => !v)
-      }
-    }
-
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [presentation])
-
   async function onOpen() {
-    const path = await window.present.openDialog()
-    if (path) await loadPath(path)
+    if (!window.present) {
+      setError('Present bridge unavailable.')
+      return
+    }
+    await window.present.openDialog()
   }
 
   return (
     <div className="app-shell">
       <header className="titlebar">
-        <div className="titlebar-brand">
-          <span className="brand-mark">Present</span>
-          {presentation && <span className="deck-name">{presentation.fileName}</span>}
+        <div className="titlebar-leading">
+          {deck && (
+            <button
+              type="button"
+              className={`icon-btn filmstrip-toggle ${filmstripCollapsed ? '' : 'is-active'}`}
+              onClick={() => setFilmstripCollapsed((v) => !v)}
+              title={filmstripCollapsed ? 'Show slide previews (⌘\\)' : 'Hide slide previews (⌘\\)'}
+              aria-label={filmstripCollapsed ? 'Show slide previews' : 'Hide slide previews'}
+              aria-pressed={!filmstripCollapsed}
+            >
+              <SidebarLayoutIcon />
+            </button>
+          )}
+          <div className="titlebar-brand">
+            <span className="brand-mark">Present</span>
+            {deck && <span className="deck-name">{deck.fileName}</span>}
+          </div>
         </div>
         <div className="titlebar-actions">
-          <button type="button" className="ghost-btn" onClick={() => void onOpen()}>
+          <ThemeControl value={themePreference} onChange={setThemePreference} />
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${pointerEnabled ? 'is-pressed' : ''}`}
+              onClick={() => setPointerEnabled((v) => !v)}
+              aria-pressed={pointerEnabled}
+              title="High-visibility pointer on the stage"
+            >
+              Pointer
+            </button>
+          )}
+          <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
           <button
             type="button"
             className="ghost-btn"
-            onClick={() => void window.present.toggleFullscreen()}
+            onClick={() => void window.present?.toggleFullscreen()}
             title="Fullscreen on this display (F)"
+            disabled={!hasPresentApi}
           >
             Full screen
           </button>
         </div>
       </header>
 
-      <div className="workspace">
-        {presentation ? (
-          <>
-            <Filmstrip
-              presentation={presentation}
-              currentIndex={currentIndex}
-              collapsed={filmstripCollapsed}
-              onSelect={setCurrentIndex}
-              onToggle={() => setFilmstripCollapsed((v) => !v)}
-            />
-            <Stage presentation={presentation} currentIndex={currentIndex} />
-          </>
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
+
+      <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
+        {deck ? (
+          <DeckWorkspace
+            key={deck.filePath}
+            source={deck.source}
+            fileName={deck.fileName}
+            filmstripCollapsed={filmstripCollapsed}
+            pointerEnabled={pointerEnabled}
+            onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+            onError={(message) => setError(message)}
+            onParsed={(presentation) => {
+              console.info('[present] parsed slides', presentation.document.slides.length)
+            }}
+          />
         ) : (
           <main className="empty-state">
             <div className="empty-copy">
@@ -124,11 +194,22 @@ export default function App() {
               <p className="empty-lead">
                 Full-window slides. Stay on this screen. Click a preview to jump.
               </p>
-              <button type="button" className="primary-btn" onClick={() => void onOpen()} disabled={loading}>
-                {loading ? 'Opening…' : 'Open a .pptx'}
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => void onOpen()}
+                disabled={loading || !engineReady || !hasPresentApi}
+              >
+                {!hasPresentApi
+                  ? 'Bridge unavailable'
+                  : loading
+                    ? 'Opening…'
+                    : engineReady
+                      ? 'Open a .pptx'
+                      : 'Preparing engine…'}
               </button>
-              {error && <p className="error-text">{error}</p>}
               <p className="empty-hint">⌘O open · arrows navigate · F fullscreen · ⌘\\ filmstrip</p>
+              <p className="empty-hint">Sample: samples/demo.pptx</p>
             </div>
             <div className="empty-glow" aria-hidden />
           </main>

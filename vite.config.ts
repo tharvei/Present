@@ -1,24 +1,102 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import electron from 'vite-plugin-electron/simple'
+import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url))
+const pptxDist = path.join(rootDir, 'node_modules/@extend-ai/react-pptx/dist')
+
+/** Serve/copy the Wasm parser worker that Vite's dep optimizer fails to emit. */
+function pptxWorkerAssets(): Plugin {
+  const workerFile = path.join(pptxDist, 'native-parser-worker.js')
+  const wasmFile = path.join(pptxDist, 'pptx_wasm_bg.wasm')
+
+  function syncIntoDepsDir() {
+    const depsDir = path.join(rootDir, 'node_modules/.vite/deps')
+    if (!fs.existsSync(depsDir)) return
+    if (fs.existsSync(workerFile)) {
+      fs.copyFileSync(workerFile, path.join(depsDir, 'native-parser-worker.js'))
+    }
+    if (fs.existsSync(wasmFile)) {
+      fs.copyFileSync(wasmFile, path.join(depsDir, 'pptx_wasm_bg.wasm'))
+    }
+  }
+
+  return {
+    name: 'present-pptx-worker-assets',
+    configureServer(server) {
+      syncIntoDepsDir()
+      server.middlewares.use((req, res, next) => {
+        const url = req.url ?? ''
+        if (url.includes('native-parser-worker.js') && fs.existsSync(workerFile)) {
+          res.setHeader('Content-Type', 'text/javascript')
+          fs.createReadStream(workerFile).pipe(res)
+          return
+        }
+        if (url.includes('pptx_wasm_bg.wasm') && url.includes('.vite/deps') && fs.existsSync(wasmFile)) {
+          res.setHeader('Content-Type', 'application/wasm')
+          fs.createReadStream(wasmFile).pipe(res)
+          return
+        }
+        next()
+      })
+      const timer = setInterval(syncIntoDepsDir, 1000)
+      server.httpServer?.once('close', () => clearInterval(timer))
+    },
+    buildStart() {
+      syncIntoDepsDir()
+    },
+  }
+}
 
 export default defineConfig({
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      '@': path.resolve(rootDir, 'src'),
     },
+  },
+  assetsInclude: ['**/*.wasm'],
+  optimizeDeps: {
+    // Prebundle so CJS deps (regl, react-dom/server) get ESM interop.
+    // Worker file is restored by pptxWorkerAssets().
+    include: ['@extend-ai/react-pptx', 'regl'],
+  },
+  worker: {
+    format: 'es',
   },
   plugins: [
     react(),
+    pptxWorkerAssets(),
     electron({
       main: {
         entry: 'electron/main.ts',
+        onstart({ startup }) {
+          // Keep Electron discoverable for local debugging / automation.
+          void startup([
+            '.',
+            '--no-sandbox',
+            '--remote-debugging-port=9222',
+            '--enable-logging',
+          ])
+        },
       },
       preload: {
         input: 'electron/preload.ts',
+        vite: {
+          build: {
+            rollupOptions: {
+              output: {
+                format: 'cjs',
+                entryFileNames: 'preload.cjs',
+              },
+            },
+          },
+        },
       },
       renderer: {},
     }),
   ],
 })
+

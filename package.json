@@ -1,6 +1,6 @@
 {
   "name": "present",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Full-window PowerPoint presenter — stay present, stay on this screen.",
   "main": "dist-electron/main.js",
   "author": "Trygve Harvei",
@@ -15,8 +15,7 @@
     "postinstall": "node ./scripts/ensure-electron-path.mjs"
   },
   "dependencies": {
-    "fast-xml-parser": "^5.2.5",
-    "jszip": "^3.10.1",
+    "@extend-ai/react-pptx": "^0.2.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },

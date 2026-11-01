@@ -1,57 +1,86 @@
-import { SlideView } from './SlideView'
-import type { Presentation } from '@/lib/pptx/types'
+import { useEffect, useRef } from 'react'
+import type { PptxSlideThumbnailItem } from '@extend-ai/react-pptx'
 
 type Props = {
-  presentation: Presentation
+  thumbnails: PptxSlideThumbnailItem[]
   currentIndex: number
-  collapsed: boolean
   onSelect: (index: number) => void
-  onToggle: () => void
 }
 
-export function Filmstrip({
-  presentation,
-  currentIndex,
-  collapsed,
-  onSelect,
-  onToggle,
-}: Props) {
+export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
+  const count = thumbnails.length
+  const itemRefs = useRef(new Map<number, HTMLButtonElement>())
+
+  // Keep keyboard focus on the current slide so the active gold frame is the only indicator.
+  useEffect(() => {
+    const active = itemRefs.current.get(currentIndex)
+    if (!active) return
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused.classList.contains('filmstrip-item') && focused !== active) {
+      active.focus({ preventScroll: true })
+    }
+  }, [currentIndex])
+
   return (
-    <aside className={`filmstrip ${collapsed ? 'is-collapsed' : ''}`} aria-label="Slide previews">
+    <aside className="filmstrip" aria-label="Slide previews">
       <div className="filmstrip-chrome">
-        <button type="button" className="ghost-btn" onClick={onToggle} title="Toggle filmstrip (⌘\\)">
-          {collapsed ? 'Show previews' : 'Hide'}
-        </button>
-        {!collapsed && (
+        {count > 0 && (
           <span className="filmstrip-count">
-            {currentIndex + 1} / {presentation.slides.length}
+            {currentIndex + 1} / {count}
           </span>
         )}
       </div>
 
-      {!collapsed && (
-        <div className="filmstrip-scroller" role="list">
-          {presentation.slides.map((slide) => {
-            const active = slide.index === currentIndex
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                role="listitem"
-                className={`filmstrip-item ${active ? 'is-active' : ''}`}
-                onClick={() => onSelect(slide.index)}
-                aria-current={active ? 'true' : undefined}
-                aria-label={`Go to ${slide.name}`}
+      <div className="filmstrip-scroller" role="list">
+        {thumbnails.map((thumbnail) => {
+          const active = thumbnail.slideIndex === currentIndex
+          return (
+            <button
+              key={thumbnail.slideIndex}
+              type="button"
+              role="listitem"
+              data-slide-index={thumbnail.slideIndex}
+              ref={(node) => {
+                if (node) itemRefs.current.set(thumbnail.slideIndex, node)
+                else itemRefs.current.delete(thumbnail.slideIndex)
+              }}
+              className={`filmstrip-item ${active ? 'is-active' : ''}`}
+              onClick={() => onSelect(thumbnail.slideIndex)}
+              aria-current={active ? 'true' : undefined}
+              aria-label={`Go to slide ${thumbnail.slideNumber}`}
+            >
+              <span className="filmstrip-index">{thumbnail.slideNumber}</span>
+              <div
+                className="filmstrip-thumb"
+                style={{
+                  width: '100%',
+                  aspectRatio: `${thumbnail.aspectRatio || 16 / 9}`,
+                  minHeight: 72,
+                }}
               >
-                <span className="filmstrip-index">{slide.index + 1}</span>
-                <div className="filmstrip-thumb">
-                  <SlideView slide={slide} size={presentation.size} thumbnail />
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      )}
+                <div
+                  ref={thumbnail.containerRef}
+                  className="filmstrip-thumb-surface"
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                  }}
+                />
+                {thumbnail.status === 'rendering' && (
+                  <span className="filmstrip-thumb-status" aria-hidden>
+                    …
+                  </span>
+                )}
+                {thumbnail.status === 'error' && (
+                  <span className="filmstrip-thumb-status is-error" aria-hidden>
+                    !
+                  </span>
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
     </aside>
   )
 }

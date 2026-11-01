@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 export type PresentApi = {
+  ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
-  readFile: (filePath: string) => Promise<ArrayBuffer>
+  openPath: (filePath: string) => Promise<string>
+  readFile: (filePath: string) => Promise<Uint8Array>
   toggleFullscreen: () => Promise<boolean>
   isFullscreen: () => Promise<boolean>
   onFileOpened: (cb: (filePath: string) => void) => () => void
@@ -10,7 +12,9 @@ export type PresentApi = {
 }
 
 const api: PresentApi = {
+  ready: () => ipcRenderer.invoke('present:renderer-ready'),
   openDialog: () => ipcRenderer.invoke('present:open-dialog'),
+  openPath: (filePath: string) => ipcRenderer.invoke('present:open-path', filePath),
   readFile: (filePath: string) => ipcRenderer.invoke('present:read-file', filePath),
   toggleFullscreen: () => ipcRenderer.invoke('present:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),
