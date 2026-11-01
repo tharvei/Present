@@ -12,7 +12,7 @@ import { HiFiStage } from './HiFiStage'
 import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
-import type { StageEngine } from '@/lib/stage-engine'
+import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 type Props = {
   source: ArrayBuffer
@@ -25,7 +25,8 @@ type Props = {
   annotateWidth: number
   annotateStrokes: AnnotateStroke[]
   onAnnotateStrokesChange: (strokes: AnnotateStroke[]) => void
-  stageEngine: StageEngine
+  /** Concrete engine after Auto resolution — sticky for this deck. */
+  resolvedStageEngine: ResolvedStageEngine
   onToggleFilmstrip: () => void
   onCameoDenied?: (message: string) => void
   onParsed?: (presentation: ParsedPresentation) => void
@@ -43,7 +44,7 @@ export function DeckWorkspace({
   annotateWidth,
   annotateStrokes,
   onAnnotateStrokesChange,
-  stageEngine,
+  resolvedStageEngine,
   onToggleFilmstrip,
   onCameoDenied,
   onParsed,
@@ -53,7 +54,7 @@ export function DeckWorkspace({
   const stageRef = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
-  const useHiFi = stageEngine === 'hifi'
+  const useHiFi = resolvedStageEngine === 'hifi'
   // Pointer glow cursor stays available unless draw/laser are capturing the stage.
   const pointerActive = pointerEnabled && annotateMode === 'off'
 

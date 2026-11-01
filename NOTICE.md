@@ -9,7 +9,8 @@ or bundled by dependencies. Prefer this file (and package `LICENSE` texts under
 | Package | License | Role |
 | --- | --- | --- |
 | [@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx) | MIT | Default PPTX/PPT parse + stage render + filmstrip thumbnails (Wasm) |
-| [@aiden0z/pptx-renderer](https://github.com/aiden0z/pptx-renderer) | Apache-2.0 | Optional experimental high-fidelity stage engine (connectors/paths) |
+| [@aiden0z/pptx-renderer](https://github.com/aiden0z/pptx-renderer) | Apache-2.0 | Optional / Auto-selected high-fidelity stage engine (connectors/paths) |
+| [jszip](https://github.com/Stuk/jszip) | MIT | PPTX zip scan for Auto connector heaviness |
 | [react](https://github.com/facebook/react) | MIT | UI |
 | [react-dom](https://github.com/facebook/react) | MIT | UI |
 

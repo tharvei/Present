@@ -12,7 +12,17 @@ import {
 } from '@/lib/annotate'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
-import { readStageEngine, storeStageEngine, type StageEngine } from '@/lib/stage-engine'
+import {
+  analyzeConnectorHeaviness,
+  autoPickFromHeaviness,
+} from '@/lib/connector-heaviness'
+import {
+  readStageEnginePreference,
+  resolveStageEngine,
+  storeStageEnginePreference,
+  type ResolvedStageEngine,
+  type StageEnginePreference,
+} from '@/lib/stage-engine'
 import {
   applyResolvedTheme,
   readStoredTheme,
@@ -40,17 +50,61 @@ export default function App() {
   const [annotateColor, setAnnotateColor] = useState<string>(DEFAULT_ANNOTATE_COLOR)
   const [annotateWidth, setAnnotateWidth] = useState<number>(DEFAULT_ANNOTATE_WIDTH)
   const [annotateStrokes, setAnnotateStrokes] = useState<AnnotateStroke[]>([])
-  const [stageEngine, setStageEngine] = useState<StageEngine>(() => readStageEngine())
+  const [stageEnginePreference, setStageEnginePreference] = useState<StageEnginePreference>(() =>
+    readStageEnginePreference(),
+  )
+  const [autoPick, setAutoPick] = useState<ResolvedStageEngine | null>(null)
+  const [autoReason, setAutoReason] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+  const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
 
   useEffect(() => {
-    storeStageEngine(stageEngine)
-  }, [stageEngine])
+    storeStageEnginePreference(stageEnginePreference)
+  }, [stageEnginePreference])
+
+  useEffect(() => {
+    if (!deck) {
+      setAutoPick(null)
+      setAutoReason(null)
+      return
+    }
+    if (stageEnginePreference !== 'auto') {
+      setAutoReason(null)
+      return
+    }
+
+    let cancelled = false
+    setAutoPick(null)
+    setAutoReason(null)
+    void analyzeConnectorHeaviness(deck.source)
+      .then((report) => {
+        if (cancelled) return
+        const pick = autoPickFromHeaviness(report)
+        setAutoPick(pick)
+        setAutoReason(
+          pick === 'hifi'
+            ? `Hi‑fi — ${report.reason}`
+            : `Extend — ${report.reason}`,
+        )
+        console.info('[present] stage auto-pick', pick, report.reason)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setAutoPick('extend')
+        setAutoReason(
+          `Extend — scan failed (${err instanceof Error ? err.message : 'unknown'})`,
+        )
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [deck, stageEnginePreference])
 
   function setAnnotateTool(next: AnnotateMode) {
     setAnnotateMode((current) => (current === next ? 'off' : next))
@@ -260,8 +314,10 @@ export default function App() {
             onAnnotateColorChange={setAnnotateColor}
             onAnnotateWidthChange={setAnnotateWidth}
             onClearAnnotate={() => setAnnotateStrokes([])}
-            stageEngine={stageEngine}
-            onStageEngineChange={setStageEngine}
+            stageEnginePreference={stageEnginePreference}
+            onStageEnginePreferenceChange={setStageEnginePreference}
+            resolvedStageEngine={resolvedStageEngine}
+            autoReason={autoReason}
             showAnnotateTools={Boolean(deck)}
           />
         </div>
@@ -287,7 +343,7 @@ export default function App() {
             annotateWidth={annotateWidth}
             annotateStrokes={annotateStrokes}
             onAnnotateStrokesChange={setAnnotateStrokes}
-            stageEngine={stageEngine}
+            resolvedStageEngine={resolvedStageEngine}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
               setCameoEnabled(false)

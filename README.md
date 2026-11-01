@@ -39,7 +39,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Laser pointer | Titlebar **Laser** — color/width in the ink bar or Settings |
 | Freehand draw | Titlebar **Draw** — color/width + **Clear** (session only) |
 | Cameo (camera PiP) | Titlebar **Cameo** toggle — drag to move; allow camera when prompted |
-| Theme / stage engine | Titlebar hamburger → Settings (Extend vs experimental Hi‑fi) |
+| Theme / stage engine | Titlebar hamburger → Settings (**Auto** / Extend / Hi‑fi) |
 | Full screen (this display only) | `F` or View menu |
 
 ## Product principles

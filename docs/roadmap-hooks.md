@@ -19,7 +19,8 @@
 
 - See [`docs/render-fidelity.md`](./render-fidelity.md)
 - Default stage: `@extend-ai/react-pptx`
-- Experimental Hi‑fi stage: `@aiden0z/pptx-renderer` (Settings → Stage engine)
+- Experimental Hi‑fi stage: `@aiden0z/pptx-renderer` (Settings → Auto / Extend / Hi‑fi)
+- Auto: per-deck OOXML connector scan (`src/lib/connector-heaviness.ts`); sticky for the open deck
 - Follow-up: optional LibreOffice/`soffice` raster export when installed
 
 ## Other formats (later)

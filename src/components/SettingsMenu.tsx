@@ -3,7 +3,7 @@ import { AnnotateControls } from './AnnotateControls'
 import { ThemeControl } from './ThemeControl'
 import type { AnnotateMode } from '@/lib/annotate'
 import type { ThemePreference } from '@/lib/theme'
-import type { StageEngine } from '@/lib/stage-engine'
+import type { ResolvedStageEngine, StageEnginePreference } from '@/lib/stage-engine'
 
 type Props = {
   theme: ThemePreference
@@ -15,8 +15,10 @@ type Props = {
   onAnnotateColorChange: (color: string) => void
   onAnnotateWidthChange: (width: number) => void
   onClearAnnotate: () => void
-  stageEngine: StageEngine
-  onStageEngineChange: (engine: StageEngine) => void
+  stageEnginePreference: StageEnginePreference
+  onStageEnginePreferenceChange: (engine: StageEnginePreference) => void
+  resolvedStageEngine: ResolvedStageEngine
+  autoReason?: string | null
   showAnnotateTools?: boolean
 }
 
@@ -48,8 +50,10 @@ export function SettingsMenu({
   onAnnotateColorChange,
   onAnnotateWidthChange,
   onClearAnnotate,
-  stageEngine,
-  onStageEngineChange,
+  stageEnginePreference,
+  onStageEnginePreferenceChange,
+  resolvedStageEngine,
+  autoReason = null,
   showAnnotateTools = false,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -118,25 +122,40 @@ export function SettingsMenu({
             <div className="theme-control" role="group" aria-labelledby={`${menuId}-engine`}>
               <button
                 type="button"
-                className={`theme-chip ${stageEngine === 'extend' ? 'is-active' : ''}`}
-                aria-pressed={stageEngine === 'extend'}
-                onClick={() => onStageEngineChange('extend')}
-                title="Default @extend-ai/react-pptx"
+                className={`theme-chip ${stageEnginePreference === 'auto' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'auto'}
+                onClick={() => onStageEnginePreferenceChange('auto')}
+                title="Extend by default; Hi‑fi when the open deck looks connector-heavy"
+              >
+                Auto
+              </button>
+              <button
+                type="button"
+                className={`theme-chip ${stageEnginePreference === 'extend' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'extend'}
+                onClick={() => onStageEnginePreferenceChange('extend')}
+                title="Always @extend-ai/react-pptx"
               >
                 Extend
               </button>
               <button
                 type="button"
-                className={`theme-chip ${stageEngine === 'hifi' ? 'is-active' : ''}`}
-                aria-pressed={stageEngine === 'hifi'}
-                onClick={() => onStageEngineChange('hifi')}
-                title="Experimental high-fidelity OSS (@aiden0z/pptx-renderer)"
+                className={`theme-chip ${stageEnginePreference === 'hifi' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'hifi'}
+                onClick={() => onStageEnginePreferenceChange('hifi')}
+                title="Always experimental Hi‑fi (@aiden0z/pptx-renderer)"
               >
                 Hi‑fi
               </button>
             </div>
             <p className="settings-hint">
-              Hi‑fi is experimental — denser connectors may improve; filmstrip still uses Extend.
+              Using <strong>{resolvedStageEngine === 'hifi' ? 'Hi‑fi' : 'Extend'}</strong>
+              {stageEnginePreference === 'auto'
+                ? autoReason
+                  ? ` — Auto (${autoReason})`
+                  : ' — Auto (scanning…)'
+                : ' — manual'}
+              . Filmstrip stays on Extend.
             </p>
           </div>
         </div>
