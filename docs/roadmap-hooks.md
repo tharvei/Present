@@ -13,6 +13,7 @@
 - Titlebar **Laser** / **Draw** + ink controls (color / width / Clear)
 - Overlay canvas: `src/components/StageAnnotate.tsx`
 - Draw ink is keyed by slide index for the open deck (session-only; not saved to disk)
+- Points are **slide-normalized** (0–1 in the contain-fitted slide) and map to the stage on paint/resize
 - **Clear** removes drawings on the **current slide** only
 - Laser trails stay ephemeral (fade out; not stored across slides)
 - Coexists with Pointer (Pointer glow pauses while Laser/Draw capture) and Cameo

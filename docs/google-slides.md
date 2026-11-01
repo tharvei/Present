@@ -1,27 +1,27 @@
 # Google Slides
 
-Present opens Google Slides by downloading a **PPTX** and feeding it to the existing stage engines (`@extend-ai/react-pptx` / Hi‑fi). Filmstrip, Pointer, Cameo, Laser, and Draw behave the same as for a local `.pptx`.
+Present opens Google Slides by downloading a **PPTX** and feeding it to the existing stage engines (**Auto** / Extend / Hi‑fi). Filmstrip, Pointer, Cameo, Laser, and Draw behave the same as for a local `.pptx`.
 
 ## How to open a Slides deck
 
 1. Copy a Slides or Drive link (`https://docs.google.com/presentation/d/FILE_ID/…` or `https://drive.google.com/file/d/FILE_ID/…`).
-2. In Present:
+2. In Present use the **Link** action:
    - Titlebar **Link**, or
    - Empty state **Open Link**, or
    - File → **Open Link…** (`⌘⇧O` / `Ctrl+Shift+O`)
-3. Paste the Google Slides / Drive URL and **Open**.
+3. Paste the Google Slides / Drive URL into the **Open Link** dialog and **Open**.
 
 **Public / anyone-with-link:** Present fetches  
 `https://docs.google.com/presentation/d/FILE_ID/export/pptx` (with fallbacks).
 
 **Private decks:** Present signs in with Google (OAuth) and uses Drive  
-`files.export` → PPTX with your access token.
+`files.export` → PPTX with your access token. Configure once under Settings → Google account (Desktop client JSON or env vars below).
 
 Published `/presentation/d/e/…` links are **not** exportable — use the normal `/d/FILE_ID/` Share link.
 
 ## Fidelity
 
-Export matches **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides. Layout quirks match that export. Once exported, Auto / Extend / Hi‑fi engines apply unchanged.
+Export matches **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides. Layout quirks match that export. Once exported, **Auto** / Extend / Hi‑fi engines apply unchanged (contain-fit, ink, Cameo included).
 
 ## Configure Google OAuth (Trygve / local)
 
