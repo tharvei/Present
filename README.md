@@ -32,7 +32,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
-| Open Google Slides URL | Titlebar **Slides** / `⌘⇧O` / `Ctrl+Shift+O` (public export or Google OAuth for private) |
+| Open Google Slides link | Titlebar **Link** / `⌘⇧O` / `Ctrl+Shift+O` (public export or Google OAuth for private) |
 | Sign in with Google | Settings hamburger / Account menu (private Slides; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |

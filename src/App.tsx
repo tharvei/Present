@@ -390,8 +390,9 @@ export default function App() {
             onClick={() => setSlidesDialogOpen(true)}
             disabled={!hasPresentApi || loading}
             title="Open a Google Slides Share link as PPTX (⌘⇧O)"
+            aria-label="Open link"
           >
-            Slides
+            Link
           </button>
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
@@ -535,10 +536,10 @@ export default function App() {
                   onClick={() => setSlidesDialogOpen(true)}
                   disabled={loading || !engineReady || !hasPresentApi}
                 >
-                  Open Google Slides URL
+                  Open Link
                 </button>
               </div>
-              <p className="empty-hint">⌘O open · ⌘⇧O Slides URL · arrows navigate · F fullscreen</p>
+              <p className="empty-hint">⌘O open · ⌘⇧O Link · arrows navigate · F fullscreen</p>
             </div>
             <p className="empty-credit">By Trygve Harvei, 2026 MIT License</p>
             <div className="empty-glow" aria-hidden />

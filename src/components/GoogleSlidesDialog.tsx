@@ -44,15 +44,15 @@ export function GoogleSlidesDialog({ open, busy, onClose, onSubmit }: Props) {
         onMouseDown={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="modal-title">
-          Open Google Slides
+          Open Link
         </h2>
         <p className="modal-lead">
-          Paste a Share / Drive link. Present downloads a PPTX export and opens it with the same
-          stage (filmstrip, Pointer, Cameo, Draw). Public or anyone-with-link works anonymously;
-          private decks use Settings → Sign in with Google.
+          Paste a Google Slides Share / Drive link. Present downloads a PPTX export and opens it with
+          the same stage (filmstrip, Pointer, Cameo, Draw). Public or anyone-with-link works
+          anonymously; private decks use Settings → Sign in with Google.
         </p>
         <label className="modal-field">
-          <span className="modal-field-label">Slides URL</span>
+          <span className="modal-field-label">Link</span>
           <input
             ref={inputRef}
             type="text"
