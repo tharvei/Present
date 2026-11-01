@@ -237,11 +237,56 @@ button {
   animation: stage-in 420ms var(--ease) both;
 }
 
-.stage-frame .slide-view {
+.stage-frame--oss {
+  aspect-ratio: auto;
   width: 100%;
   height: 100%;
-  aspect-ratio: unset;
+  display: grid;
+  background: #111;
 }
+
+.stage-frame--oss .pptx-stage-viewer,
+.stage-frame--oss .pptx-stage-viewport,
+.stage-frame--oss [data-pptx-viewer],
+.stage-frame--oss > .pptx-stage-viewer {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.stage-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+
+.filmstrip-thumb {
+  position: relative;
+}
+
+.filmstrip-thumb-surface {
+  width: 100%;
+  height: 100%;
+}
+
+.filmstrip-thumb-surface > * {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.filmstrip-thumb-status {
+  position: absolute;
+  inset: auto 6px 6px auto;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+}
+
+.filmstrip-thumb-status.is-error {
+  color: var(--danger);
+}
+
 
 @keyframes stage-in {
   from {

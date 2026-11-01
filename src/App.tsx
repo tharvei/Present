@@ -1,39 +1,55 @@
 import { useEffect, useState } from 'react'
-import { Filmstrip } from './components/Filmstrip'
-import { Stage } from './components/Stage'
-import { parsePptx } from './lib/pptx'
-import type { Presentation } from './lib/pptx/types'
+import { DeckWorkspace } from './components/DeckWorkspace'
+import { warmPptxEngine } from './lib/pptx-engine'
 
 function fileNameFromPath(filePath: string): string {
   return filePath.split(/[/\\]/).pop() ?? 'deck.pptx'
 }
 
+type OpenDeck = {
+  filePath: string
+  fileName: string
+  source: ArrayBuffer
+}
+
 export default function App() {
-  const [presentation, setPresentation] = useState<Presentation | null>(null)
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [engineReady, setEngineReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void warmPptxEngine()
+      .then(() => {
+        if (!cancelled) setEngineReady(true)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to initialize PPTX engine.')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function loadPath(filePath: string) {
     setLoading(true)
     setError(null)
     try {
       const buffer = await window.present.readFile(filePath)
-      const deck = await parsePptx(buffer, {
+      // Detach a copy so Electron's transferable buffer cannot be neutered later.
+      const source = buffer.slice(0)
+      setDeck({
         filePath,
         fileName: fileNameFromPath(filePath),
+        source,
       })
-      if (deck.slides.length === 0) {
-        setError('No slides found in this file.')
-        setPresentation(null)
-        return
-      }
-      setPresentation(deck)
-      setCurrentIndex(0)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
-      setPresentation(null)
+      setDeck(null)
     } finally {
       setLoading(false)
     }
@@ -52,32 +68,6 @@ export default function App() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!presentation) return
-
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
-        e.preventDefault()
-        setCurrentIndex((i) => Math.min(i + 1, (presentation?.slides.length ?? 1) - 1))
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        e.preventDefault()
-        setCurrentIndex((i) => Math.max(i - 1, 0))
-      } else if (e.key === 'Home') {
-        setCurrentIndex(0)
-      } else if (e.key === 'End' && presentation) {
-        setCurrentIndex(presentation.slides.length - 1)
-      } else if (e.key === 'f' || e.key === 'F') {
-        void window.present.toggleFullscreen()
-      } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        setFilmstripCollapsed((v) => !v)
-      }
-    }
-
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [presentation])
-
   async function onOpen() {
     const path = await window.present.openDialog()
     if (path) await loadPath(path)
@@ -88,7 +78,7 @@ export default function App() {
       <header className="titlebar">
         <div className="titlebar-brand">
           <span className="brand-mark">Present</span>
-          {presentation && <span className="deck-name">{presentation.fileName}</span>}
+          {deck && <span className="deck-name">{deck.fileName}</span>}
         </div>
         <div className="titlebar-actions">
           <button type="button" className="ghost-btn" onClick={() => void onOpen()}>
@@ -106,17 +96,15 @@ export default function App() {
       </header>
 
       <div className="workspace">
-        {presentation ? (
-          <>
-            <Filmstrip
-              presentation={presentation}
-              currentIndex={currentIndex}
-              collapsed={filmstripCollapsed}
-              onSelect={setCurrentIndex}
-              onToggle={() => setFilmstripCollapsed((v) => !v)}
-            />
-            <Stage presentation={presentation} currentIndex={currentIndex} />
-          </>
+        {deck ? (
+          <DeckWorkspace
+            key={deck.filePath}
+            source={deck.source}
+            fileName={deck.fileName}
+            filmstripCollapsed={filmstripCollapsed}
+            onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+            onError={(message) => setError(message)}
+          />
         ) : (
           <main className="empty-state">
             <div className="empty-copy">
@@ -124,8 +112,13 @@ export default function App() {
               <p className="empty-lead">
                 Full-window slides. Stay on this screen. Click a preview to jump.
               </p>
-              <button type="button" className="primary-btn" onClick={() => void onOpen()} disabled={loading}>
-                {loading ? 'Opening…' : 'Open a .pptx'}
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => void onOpen()}
+                disabled={loading || !engineReady}
+              >
+                {loading ? 'Opening…' : engineReady ? 'Open a .pptx' : 'Preparing engine…'}
               </button>
               {error && <p className="error-text">{error}</p>}
               <p className="empty-hint">⌘O open · arrows navigate · F fullscreen · ⌘\\ filmstrip</p>

@@ -9,6 +9,13 @@ export default defineConfig({
       '@': path.resolve(__dirname, 'src'),
     },
   },
+  assetsInclude: ['**/*.wasm'],
+  optimizeDeps: {
+    exclude: ['@extend-ai/react-pptx'],
+  },
+  worker: {
+    format: 'es',
+  },
   plugins: [
     react(),
     electron({
@@ -22,3 +29,4 @@ export default defineConfig({
     }),
   ],
 })
+

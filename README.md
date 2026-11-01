@@ -7,7 +7,9 @@ Open a `.pptx`, fill the window with the current slide, and jump anywhere via a 
 ## Stack
 
 - **Electron** + **Vite** + **React** + **TypeScript**
-- Local `.pptx` parsing via **JSZip** + **fast-xml-parser** (shapes, text, images, backgrounds)
+- Slide engine: **[@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx)** (MIT) — Wasm parser, DOM/SVG stage render, detached filmstrip thumbnails
+
+Well-maintained MIT/ISC open-source components are preferred over reinventing PPTX rendering. See [`NOTICE.md`](NOTICE.md) for licenses.
 
 ## Requirements
 
@@ -19,10 +21,11 @@ Open a `.pptx`, fill the window with the current slide, and jump anywhere via a 
 ```bash
 cd ~/Documents/cursor/Present
 npm install
+npm run postinstall   # repairs Electron Frameworks extract if needed
 npm run dev
 ```
 
-This starts Vite and launches the Electron window.
+This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ### Useful shortcuts
 
@@ -39,11 +42,11 @@ This starts Vite and launches the Electron window.
 2. **Clean stage** — slides first; chrome stays quiet.
 3. **Filmstrip is first-class** — click a preview to jump without leaving presenter mode.
 
-## What’s working (v0.1 MVP)
+## What’s working (v0.2)
 
 - Open `.pptx` from File → Open or the empty-state CTA
-- Full-bleed stage sized to the deck’s aspect ratio
-- Collapsible thumbnail filmstrip; click to navigate
+- High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
+- Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
 - Stub `CameoSlot` reserved for presenter camera overlay
 
@@ -51,12 +54,11 @@ This starts Vite and launches the Electron window.
 
 - **Cameo** (camera overlay) — layout hook only (`src/components/CameoSlot.tsx`)
 - Laser pointer and on-slide drawing
-- Google Slides / Apple Keynote
-- Full OOXML fidelity (charts, SmartArt, complex theme fonts, animations, slide masters beyond basics)
+- Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
 - Packaged installers (`electron-builder` not wired yet)
 
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
 
 ## License
 
-MIT
+MIT — Present code. Third-party licenses: [`NOTICE.md`](NOTICE.md).

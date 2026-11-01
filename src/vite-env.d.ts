@@ -8,4 +8,9 @@ declare global {
   }
 }
 
+declare module '@extend-ai/react-pptx/pptx_wasm_bg.wasm?url' {
+  const url: string
+  export default url
+}
+
 export {}

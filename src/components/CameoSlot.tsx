@@ -1,4 +1,4 @@
-import type { CameoConfig } from '@/lib/pptx/types'
+import type { CameoConfig } from '@/lib/cameo'
 
 /**
  * Cameo (presenter camera overlay) — stub for near-term work.
@@ -25,13 +25,4 @@ export function CameoSlot({ config }: Props) {
       title="Cameo — coming soon"
     />
   )
-}
-
-export const DEFAULT_CAMEO: CameoConfig = {
-  enabled: false,
-  x: 0.72,
-  y: 0.68,
-  width: 0.24,
-  height: 0.28,
-  mirror: true,
 }
