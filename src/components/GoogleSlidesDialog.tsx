@@ -54,13 +54,34 @@ export function GoogleSlidesDialog({ open, busy, onClose, onSubmit }: Props) {
           <span className="modal-field-label">Slides URL</span>
           <input
             ref={inputRef}
-            type="url"
+            type="text"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
             className="modal-input"
             placeholder="https://docs.google.com/presentation/d/…"
             value={url}
             disabled={busy}
             onChange={(e) => setUrl(e.target.value)}
+            onPaste={(e) => {
+              const text = e.clipboardData?.getData('text/plain')
+              if (typeof text === 'string' && text.length > 0) {
+                e.preventDefault()
+                setUrl(text.trim())
+              }
+            }}
             onKeyDown={(e) => {
+              // Electron without Edit→Paste roles never delivers paste; bridge clipboard as fallback.
+              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v' && !busy) {
+                const text = window.present?.readClipboardText?.()
+                if (typeof text === 'string' && text.length > 0) {
+                  e.preventDefault()
+                  setUrl(text.trim())
+                  return
+                }
+              }
               if (e.key === 'Enter') {
                 e.preventDefault()
                 const trimmed = url.trim()
