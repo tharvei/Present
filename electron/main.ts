@@ -13,6 +13,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
+import {
+  googleSlidesDisplayName,
+  googleSlidesExportPptxUrl,
+  parseGoogleSlidesUrl,
+} from '../src/lib/google-slides'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -152,6 +157,13 @@ function buildMenu() {
             })
           },
         },
+        {
+          label: 'Open Google Slides URL…',
+          accelerator: 'CmdOrCtrl+Shift+O',
+          click: () => {
+            mainWindow?.webContents.send('present:open-google-slides')
+          },
+        },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
@@ -254,6 +266,64 @@ ipcMain.handle('present:read-file', async (_event, filePath: string) => {
   const buf = await fs.readFile(filePath)
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
   return new Uint8Array(buf)
+})
+
+ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => {
+  if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
+    throw new Error('Paste a Google Slides URL.')
+  }
+  const ref = parseGoogleSlidesUrl(rawUrl)
+  if (!ref) {
+    throw new Error(
+      'Unrecognized Google Slides URL. Use a Share link like https://docs.google.com/presentation/d/FILE_ID/…',
+    )
+  }
+
+  let exportUrl: string
+  try {
+    exportUrl = googleSlidesExportPptxUrl(ref)
+  } catch (err) {
+    throw err instanceof Error ? err : new Error(String(err))
+  }
+
+  const response = await fetch(exportUrl, {
+    redirect: 'follow',
+    headers: {
+      // Prefer the binary PPTX; Google still may return HTML for auth walls.
+      Accept: 'application/vnd.openxmlformats-officedocument.presentationml.presentation,application/octet-stream,*/*',
+    },
+  })
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(
+      'Google blocked the export (sign-in required). Share the deck as “Anyone with the link”, or download PPTX from Google Slides (File → Download) and open the file. OAuth for private decks is not wired yet — see docs/google-slides.md.',
+    )
+  }
+  if (!response.ok) {
+    throw new Error(`Google Slides export failed (HTTP ${response.status}).`)
+  }
+
+  const buffer = Buffer.from(await response.arrayBuffer())
+  if (buffer.byteLength < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
+    // HTML login / interstitials start with `<` — not a ZIP/PPTX.
+    throw new Error(
+      'Google returned a web page instead of a PPTX. Share the deck as “Anyone with the link” (Viewer), or download PPTX from Google Slides and open the file. Private OAuth is documented in docs/google-slides.md.',
+    )
+  }
+
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const titleMatch =
+    /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
+  const rawTitle = decodeURIComponent(
+    (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
+  )
+
+  return {
+    bytes: new Uint8Array(buffer),
+    fileId: ref.fileId,
+    sourceUrl: ref.sourceUrl,
+    fileName: googleSlidesDisplayName(ref, rawTitle || undefined),
+  }
 })
 
 ipcMain.handle('present:toggle-fullscreen', () => {

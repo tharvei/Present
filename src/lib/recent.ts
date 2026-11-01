@@ -1,3 +1,5 @@
+import { googleSlidesRecentLabel } from './google-slides'
+
 const STORAGE_KEY = 'present.recentPaths'
 export const RECENT_LIMIT = 5
 
@@ -31,6 +33,8 @@ export function rememberRecentPath(filePath: string): string[] {
 }
 
 export function recentLabel(filePath: string): string {
+  const slides = googleSlidesRecentLabel(filePath)
+  if (slides) return slides
   const parts = filePath.split(/[/\\]/)
   return parts[parts.length - 1] || filePath
 }

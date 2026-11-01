@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AnnotateControls } from './components/AnnotateControls'
 import { DeckWorkspace } from './components/DeckWorkspace'
+import { GoogleSlidesDialog } from './components/GoogleSlidesDialog'
 import { RecentMenu } from './components/RecentMenu'
 import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
@@ -9,6 +10,7 @@ import {
   DEFAULT_ANNOTATE_WIDTH,
   type AnnotateMode,
 } from '@/lib/annotate'
+import { isGoogleSlidesUrl } from '@/lib/google-slides'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
 import {
@@ -58,6 +60,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
+  const [slidesDialogOpen, setSlidesDialogOpen] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
@@ -143,9 +146,45 @@ export default function App() {
     }
   }, [hasPresentApi])
 
+  async function loadGoogleSlides(url: string) {
+    if (!window.present) {
+      setError('Present bridge unavailable.')
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await window.present.fetchGoogleSlides(url)
+      const copy = new Uint8Array(result.bytes.byteLength)
+      copy.set(result.bytes)
+      setDeck({
+        filePath: result.sourceUrl,
+        fileName: result.fileName,
+        source: copy.buffer,
+      })
+      setCanClearAnnotate(false)
+      setAnnotateMode('off')
+      setSlidesDialogOpen(false)
+      setRecentPaths(rememberRecentPath(result.sourceUrl))
+      console.info(
+        '[present] loaded google slides',
+        result.sourceUrl,
+        `(${result.bytes.byteLength} bytes)`,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to open Google Slides.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function loadPath(filePath: string) {
     if (!window.present) {
       setError('Present bridge unavailable.')
+      return
+    }
+    if (isGoogleSlidesUrl(filePath)) {
+      await loadGoogleSlides(filePath)
       return
     }
     setLoading(true)
@@ -176,6 +215,9 @@ export default function App() {
   const onFileOpened = useEffectEvent((filePath: string) => {
     void loadPath(filePath)
   })
+  const onOpenGoogleSlidesMenu = useEffectEvent(() => {
+    setSlidesDialogOpen(true)
+  })
 
   useEffect(() => {
     if (!window.present) return
@@ -186,6 +228,9 @@ export default function App() {
     const offStrip = window.present.onToggleFilmstrip(() => {
       setFilmstripCollapsed((v) => !v)
     })
+    const offSlides = window.present.onOpenGoogleSlides(() => {
+      onOpenGoogleSlidesMenu()
+    })
 
     void window.present.ready().then((queued) => {
       if (queued) onFileOpened(queued)
@@ -194,6 +239,7 @@ export default function App() {
     return () => {
       offFile()
       offStrip()
+      offSlides()
     }
   }, [])
 
@@ -292,6 +338,15 @@ export default function App() {
               void loadPath(filePath)
             }}
           />
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => setSlidesDialogOpen(true)}
+            disabled={!hasPresentApi || loading}
+            title="Open a Google Slides Share link as PPTX (⌘⇧O)"
+          >
+            Slides
+          </button>
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
@@ -329,6 +384,17 @@ export default function App() {
         </div>
       )}
 
+      <GoogleSlidesDialog
+        open={slidesDialogOpen}
+        busy={loading}
+        onClose={() => {
+          if (!loading) setSlidesDialogOpen(false)
+        }}
+        onSubmit={(url) => {
+          void loadGoogleSlides(url)
+        }}
+      />
+
       <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
           <DeckWorkspace
@@ -361,21 +427,31 @@ export default function App() {
               <p className="empty-lead">
                 Full-window slides. Stay on this screen. Click a preview to jump.
               </p>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => void onOpen()}
-                disabled={loading || !engineReady || !hasPresentApi}
-              >
-                {!hasPresentApi
-                  ? 'Bridge unavailable'
-                  : loading
-                    ? 'Opening…'
-                    : engineReady
-                      ? 'Open a .pptx'
-                      : 'Preparing engine…'}
-              </button>
-              <p className="empty-hint">⌘O open · arrows navigate · F fullscreen · ⌘\\ filmstrip</p>
+              <div className="empty-actions">
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => void onOpen()}
+                  disabled={loading || !engineReady || !hasPresentApi}
+                >
+                  {!hasPresentApi
+                    ? 'Bridge unavailable'
+                    : loading
+                      ? 'Opening…'
+                      : engineReady
+                        ? 'Open a .pptx'
+                        : 'Preparing engine…'}
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn empty-secondary"
+                  onClick={() => setSlidesDialogOpen(true)}
+                  disabled={loading || !engineReady || !hasPresentApi}
+                >
+                  Open Google Slides URL
+                </button>
+              </div>
+              <p className="empty-hint">⌘O open · ⌘⇧O Slides URL · arrows navigate · F fullscreen</p>
               <p className="empty-hint">Sample: samples/demo.pptx</p>
             </div>
             <div className="empty-glow" aria-hidden />

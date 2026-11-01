@@ -1,16 +1,26 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
+export type GoogleSlidesFetchResult = {
+  bytes: Uint8Array
+  fileId: string
+  sourceUrl: string
+  fileName: string
+}
+
 export type PresentApi = {
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
   readFile: (filePath: string) => Promise<Uint8Array>
+  /** Download Google Slides as PPTX via Google export (public / anyone-with-link). */
+  fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
   toggleFullscreen: () => Promise<boolean>
   isFullscreen: () => Promise<boolean>
   /** macOS camera TCC prompt (and Electron media permission). */
   requestCameraAccess: () => Promise<boolean>
   onFileOpened: (cb: (filePath: string) => void) => () => void
   onToggleFilmstrip: (cb: () => void) => () => void
+  onOpenGoogleSlides: (cb: () => void) => () => void
 }
 
 const api: PresentApi = {
@@ -18,6 +28,7 @@ const api: PresentApi = {
   openDialog: () => ipcRenderer.invoke('present:open-dialog'),
   openPath: (filePath: string) => ipcRenderer.invoke('present:open-path', filePath),
   readFile: (filePath: string) => ipcRenderer.invoke('present:read-file', filePath),
+  fetchGoogleSlides: (url) => ipcRenderer.invoke('present:fetch-google-slides', url),
   toggleFullscreen: () => ipcRenderer.invoke('present:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),
   requestCameraAccess: () => ipcRenderer.invoke('present:request-camera'),
@@ -30,6 +41,11 @@ const api: PresentApi = {
     const handler = () => cb()
     ipcRenderer.on('present:toggle-filmstrip', handler)
     return () => ipcRenderer.removeListener('present:toggle-filmstrip', handler)
+  },
+  onOpenGoogleSlides: (cb) => {
+    const handler = () => cb()
+    ipcRenderer.on('present:open-google-slides', handler)
+    return () => ipcRenderer.removeListener('present:open-google-slides', handler)
   },
 }
 

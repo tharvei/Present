@@ -2,7 +2,7 @@
 
 **Present** is a full-window PowerPoint presenter: easy to present, and easy to stay present. Minimal chrome so discussion stays on the content — not the tool.
 
-Open a `.pptx`, fill the window with the current slide, and jump anywhere via a collapsible side filmstrip of slide previews. The stage **stays on the current window and display** (no surprise screen swaps), so Teams/Zoom share targets stay predictable.
+Open a `.pptx` or a **Google Slides** Share link (exported as PPTX), fill the window with the current slide, and jump anywhere via a collapsible side filmstrip of slide previews. The stage **stays on the current window and display** (no surprise screen swaps), so Teams/Zoom share targets stay predictable.
 
 ## Stack
 
@@ -32,6 +32,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
+| Open Google Slides URL | Titlebar **Slides** / `⌘⇧O` / `Ctrl+Shift+O` (public or anyone-with-link → PPTX export) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
@@ -51,6 +52,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## What’s working (v0.2)
 
 - Open `.pptx` from File → Open or the empty-state CTA
+- Open **Google Slides** via Share URL → PPTX export (same presenter UX); see [`docs/google-slides.md`](docs/google-slides.md)
 - High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
 - Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
@@ -68,7 +70,8 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## Stubbed / not yet
 
 - LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
-- Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
+- Google Slides **OAuth** for private decks (public/anyone-with-link export works today; see [`docs/google-slides.md`](docs/google-slides.md))
+- Apple Keynote as a first-class target (legacy `.ppt` may already open via the OSS engine)
 - Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
 
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
