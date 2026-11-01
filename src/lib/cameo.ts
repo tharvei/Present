@@ -1,19 +1,76 @@
-/** Hook point for Cameo (presenter camera overlay) — not implemented in v1. */
+/** Cameo — presenter camera overlay on the stage (same window / display). */
+
 export type CameoConfig = {
   enabled: boolean
-  /** Normalized position of the overlay within the stage (0–1). */
+  /** Normalized top-left of the overlay within the stage (0–1). */
   x: number
   y: number
-  width: number
-  height: number
+  /** Normalized width; height follows for a circular cameo. */
+  size: number
   mirror: boolean
 }
 
+const STORAGE_KEY = 'present.cameoLayout'
+
 export const DEFAULT_CAMEO: CameoConfig = {
   enabled: false,
-  x: 0.72,
-  y: 0.68,
-  width: 0.24,
-  height: 0.28,
+  x: 0.74,
+  y: 0.7,
+  size: 0.22,
   mirror: true,
+}
+
+type StoredLayout = Pick<CameoConfig, 'x' | 'y' | 'size' | 'mirror'>
+
+export function readCameoLayout(): StoredLayout {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) {
+      const { x, y, size, mirror } = DEFAULT_CAMEO
+      return { x, y, size, mirror }
+    }
+    const parsed = JSON.parse(raw) as Partial<StoredLayout>
+    return {
+      x: clamp01(typeof parsed.x === 'number' ? parsed.x : DEFAULT_CAMEO.x),
+      y: clamp01(typeof parsed.y === 'number' ? parsed.y : DEFAULT_CAMEO.y),
+      size: clamp(typeof parsed.size === 'number' ? parsed.size : DEFAULT_CAMEO.size, 0.12, 0.4),
+      mirror: typeof parsed.mirror === 'boolean' ? parsed.mirror : DEFAULT_CAMEO.mirror,
+    }
+  } catch {
+    const { x, y, size, mirror } = DEFAULT_CAMEO
+    return { x, y, size, mirror }
+  }
+}
+
+export function storeCameoLayout(layout: StoredLayout): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        x: clamp01(layout.x),
+        y: clamp01(layout.y),
+        size: clamp(layout.size, 0.12, 0.4),
+        mirror: layout.mirror,
+      }),
+    )
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+function clamp01(n: number): number {
+  return clamp(n, 0, 1)
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n))
+}
+
+/** Keep the cameo fully inside the stage given normalized size. */
+export function clampCameoPosition(x: number, y: number, size: number): { x: number; y: number } {
+  const max = Math.max(0, 1 - size)
+  return {
+    x: clamp(x, 0, max),
+    y: clamp(y, 0, max),
+  }
 }

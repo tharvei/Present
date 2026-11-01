@@ -1,11 +1,12 @@
 # Roadmap hooks (not implemented)
 
-## Cameo (near-term)
+## Cameo (shipped baseline)
 
-- UI slot: `src/components/CameoSlot.tsx`
-- Types: `CameoConfig` in `src/lib/cameo.ts`
-- Wire `getUserMedia` in the renderer (or a dedicated Electron permission flow), mirror, and drag-to-reposition while keeping the stage on the current display
-- Overlay should sit above the OSS stage surface in `DeckWorkspace` without moving the window to another display
+- UI: titlebar **Cameo** toggle + `src/components/CameoSlot.tsx`
+- Types / layout persistence: `src/lib/cameo.ts`
+- Camera: `getUserMedia` in the renderer; macOS TCC via `present:request-camera`
+- Overlay stays on the current window/display and does not affect fit-page stage fill
+- Later: resize handle, device picker, optional un-mirrored mode in Settings
 
 ## Laser / drawing (later)
 

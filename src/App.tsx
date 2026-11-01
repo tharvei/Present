@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
+import { RecentMenu } from './components/RecentMenu'
+import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
-import { ThemeControl } from './components/ThemeControl'
 import { warmPptxEngine } from './lib/pptx-engine'
+import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
 import {
   applyResolvedTheme,
   readStoredTheme,
@@ -25,10 +27,12 @@ export default function App() {
   const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [pointerEnabled, setPointerEnabled] = useState(false)
+  const [cameoEnabled, setCameoEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
+  const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
 
   useEffect(() => {
@@ -81,6 +85,7 @@ export default function App() {
         fileName: fileNameFromPath(filePath),
         source,
       })
+      setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
@@ -90,18 +95,23 @@ export default function App() {
     }
   }
 
+  // Keep IPC / menu opens on the latest loadPath (avoids stale closures after HMR).
+  const onFileOpened = useEffectEvent((filePath: string) => {
+    void loadPath(filePath)
+  })
+
   useEffect(() => {
     if (!window.present) return
 
     const offFile = window.present.onFileOpened((filePath) => {
-      void loadPath(filePath)
+      onFileOpened(filePath)
     })
     const offStrip = window.present.onToggleFilmstrip(() => {
       setFilmstripCollapsed((v) => !v)
     })
 
     void window.present.ready().then((queued) => {
-      if (queued) void loadPath(queued)
+      if (queued) onFileOpened(queued)
     })
 
     return () => {
@@ -115,7 +125,10 @@ export default function App() {
       setError('Present bridge unavailable.')
       return
     }
-    await window.present.openDialog()
+    // Prefer the dialog return value so Open always uses this render's loadPath
+    // (and still updates Recent). Main no longer broadcasts for this invoke.
+    const filePath = await window.present.openDialog()
+    if (filePath) await loadPath(filePath)
   }
 
   return (
@@ -140,7 +153,6 @@ export default function App() {
           </div>
         </div>
         <div className="titlebar-actions">
-          <ThemeControl value={themePreference} onChange={setThemePreference} />
           {deck && (
             <button
               type="button"
@@ -152,6 +164,24 @@ export default function App() {
               Pointer
             </button>
           )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${cameoEnabled ? 'is-pressed' : ''}`}
+              onClick={() => setCameoEnabled((v) => !v)}
+              aria-pressed={cameoEnabled}
+              title="Show your camera as a cameo on the stage"
+            >
+              Cameo
+            </button>
+          )}
+          <RecentMenu
+            paths={recentPaths}
+            disabled={!hasPresentApi || loading}
+            onPick={(filePath) => {
+              void loadPath(filePath)
+            }}
+          />
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
@@ -164,6 +194,7 @@ export default function App() {
           >
             Full screen
           </button>
+          <SettingsMenu theme={themePreference} onThemeChange={setThemePreference} />
         </div>
       </header>
 
@@ -181,7 +212,12 @@ export default function App() {
             fileName={deck.fileName}
             filmstripCollapsed={filmstripCollapsed}
             pointerEnabled={pointerEnabled}
+            cameoEnabled={cameoEnabled}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+            onCameoDenied={(message) => {
+              setCameoEnabled(false)
+              setError(message)
+            }}
             onError={(message) => setError(message)}
             onParsed={(presentation) => {
               console.info('[present] parsed slides', presentation.document.slides.length)

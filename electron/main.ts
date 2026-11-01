@@ -1,6 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  session,
+  shell,
+  systemPreferences,
+} from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -16,6 +27,33 @@ let mainWindow: BrowserWindow | null = null
 let rendererReady = false
 let pendingOpenPath: string | null = process.env.PRESENT_OPEN?.trim() || null
 
+/** Dev: repo `build/`. Packaged: Electron `resources/` (extraResources / builder). */
+function resolveAppIconPath(): string | undefined {
+  const names = process.platform === 'darwin' ? ['icon.icns', 'icon.png'] : ['icon.png', 'icon.icns']
+  const dirs = [
+    process.resourcesPath,
+    path.join(__dirname, '../build'),
+    path.join(__dirname, '../resources'),
+  ]
+  for (const dir of dirs) {
+    if (!dir) continue
+    for (const name of names) {
+      const candidate = path.join(dir, name)
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
+}
+
+function applyDockIcon() {
+  if (process.platform !== 'darwin' || !app.dock) return
+  const iconPath = resolveAppIconPath()
+  if (!iconPath) return
+  const image = nativeImage.createFromPath(iconPath)
+  if (image.isEmpty()) return
+  app.dock.setIcon(image)
+}
+
 function sendOpen(filePath: string) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingOpenPath = filePath
@@ -30,6 +68,7 @@ function sendOpen(filePath: string) {
 
 function createWindow() {
   rendererReady = false
+  const icon = resolveAppIconPath()
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -39,6 +78,7 @@ function createWindow() {
     backgroundColor: '#0c0b0a',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
+    ...(icon ? { icon } : {}),
     // Stay on the display where the window was created / currently lives.
     // Do not set fullscreenable tricks or multi-display presenter mode.
     webPreferences: {
@@ -94,7 +134,9 @@ function buildMenu() {
           label: 'Open…',
           accelerator: 'CmdOrCtrl+O',
           click: () => {
-            void openPresentationDialog()
+            void openPresentationDialog().then((filePath) => {
+              if (filePath) sendOpen(filePath)
+            })
           },
         },
         { type: 'separator' },
@@ -149,12 +191,18 @@ async function openPresentationDialog(): Promise<string | null> {
     defaultPath: path.join(__dirname, '../samples'),
   })
   if (result.canceled || result.filePaths.length === 0) return null
-  const filePath = result.filePaths[0]
-  sendOpen(filePath)
-  return filePath
+  // Return the path only — the titlebar Open handler loads it from the invoke
+  // result. Menu / ⌘O callers broadcast via sendOpen after this resolves.
+  return result.filePaths[0]
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media')
+  })
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media')
+
+  applyDockIcon()
   buildMenu()
   createWindow()
 
@@ -203,3 +251,13 @@ ipcMain.handle('present:toggle-fullscreen', () => {
 })
 
 ipcMain.handle('present:is-fullscreen', () => mainWindow?.isFullScreen() ?? false)
+
+ipcMain.handle('present:request-camera', async () => {
+  if (process.platform === 'darwin') {
+    const status = systemPreferences.getMediaAccessStatus('camera')
+    if (status === 'granted') return true
+    if (status === 'denied' || status === 'restricted') return false
+    return systemPreferences.askForMediaAccess('camera')
+  }
+  return true
+})

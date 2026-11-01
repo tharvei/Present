@@ -32,9 +32,12 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
+| Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
 | High-visibility pointer | Titlebar **Pointer** toggle |
+| Cameo (camera PiP) | Titlebar **Cameo** toggle — drag to move; allow camera when prompted |
+| Theme | Titlebar hamburger (right) → Settings |
 | Full screen (this display only) | `F` or View menu |
 
 ## Product principles
@@ -49,14 +52,20 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 - High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
 - Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
-- Stub `CameoSlot` reserved for presenter camera overlay
+- **Cameo** — optional mirrored camera PiP on the stage (drag to reposition)
+- Theme System / Light / Dark in the right hamburger Settings menu
+
+## App icon
+
+- Master / packaging: `build/icon.png` (1024²) and `build/icon.icns`
+- Dev Dock: `app.dock.setIcon` from those files in `electron/main.ts`
+- Packaged macOS: electron-builder `build.mac.icon` → `build/icon.icns` (builder script not wired yet)
 
 ## Stubbed / not yet
 
-- **Cameo** (camera overlay) — layout hook only (`src/components/CameoSlot.tsx`)
 - Laser pointer and on-slide drawing
 - Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
-- Packaged installers (`electron-builder` not wired yet)
+- Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
 
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
 
