@@ -95,10 +95,15 @@ export function DeckWorkspace({
     if (!node) return
 
     let frame = 0
+    let second = 0
     const refit = () => {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(second)
+      // Double rAF so layout settles after the filmstrip mounts/unmounts.
       frame = requestAnimationFrame(() => {
-        void viewer.controller?.setZoom('fit-page')
+        second = requestAnimationFrame(() => {
+          void viewer.controller?.setZoom('fit-page')
+        })
       })
     }
 
@@ -107,9 +112,18 @@ export function DeckWorkspace({
     refit()
     return () => {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(second)
       observer.disconnect()
     }
   }, [viewer.controller, filmstripCollapsed, slideCount])
+
+  // Explicit refit when the sidebar toggles (in case ResizeObserver batches oddly).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      void viewer.controller?.setZoom('fit-page')
+    }, 0)
+    return () => window.clearTimeout(id)
+  }, [filmstripCollapsed, viewer.controller])
 
   return (
     <>

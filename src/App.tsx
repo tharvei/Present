@@ -161,7 +161,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="workspace">
+      <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
           <DeckWorkspace
             key={deck.filePath}
