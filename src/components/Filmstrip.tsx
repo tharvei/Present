@@ -16,7 +16,7 @@ export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
   useEffect(() => {
     const active = itemRefs.current.get(currentIndex)
     if (!active) return
-    active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' })
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused.classList.contains('filmstrip-item') && focused !== active) {
       active.focus({ preventScroll: true })
