@@ -32,7 +32,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
-| Prev / next slide | `←` `→` / `PageUp` `PageDown` / `Space` |
+| Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | `⌘\` / `Ctrl+\` |
 | Full screen (this display only) | `F` or View menu |
 
