@@ -1,8 +1,10 @@
 # Third-party notices
 
-Present is MIT-licensed. The following open-source components are used at runtime
-or bundled by dependencies. Prefer this file (and package `LICENSE` texts under
-`node_modules`) when redistributing.
+Present itself is MIT-licensed — see [`LICENSE`](LICENSE) (Copyright © 2026 Trygve Harvei).
+The opening screen credit (“By Trygve Harvei, 2026 MIT License”) refers to that license.
+
+The following open-source components are used at runtime or bundled by dependencies.
+Prefer this file (and package `LICENSE` texts under `node_modules`) when redistributing.
 
 ## Direct runtime dependencies
 

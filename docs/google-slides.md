@@ -1,0 +1,94 @@
+# Google Slides
+
+Present opens Google Slides by downloading a **PPTX** and feeding it to the existing stage engines (`@extend-ai/react-pptx` / Hi‑fi). Filmstrip, Pointer, Cameo, Laser, and Draw behave the same as for a local `.pptx`.
+
+## How to open a Slides deck
+
+1. Copy a Slides or Drive link (`https://docs.google.com/presentation/d/FILE_ID/…` or `https://drive.google.com/file/d/FILE_ID/…`).
+2. In Present:
+   - Titlebar **Slides**, or
+   - Empty state **Open Google Slides URL**, or
+   - File → **Open Google Slides URL…** (`⌘⇧O` / `Ctrl+Shift+O`)
+3. Paste the URL and **Open**.
+
+**Public / anyone-with-link:** Present fetches  
+`https://docs.google.com/presentation/d/FILE_ID/export/pptx` (with fallbacks).
+
+**Private decks:** Present signs in with Google (OAuth) and uses Drive  
+`files.export` → PPTX with your access token.
+
+Published `/presentation/d/e/…` links are **not** exportable — use the normal `/d/FILE_ID/` Share link.
+
+## Fidelity
+
+Export matches **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides. Layout quirks match that export. Once exported, Auto / Extend / Hi‑fi engines apply unchanged.
+
+## Configure Google OAuth (Trygve / local)
+
+No client secrets are committed. You create a Desktop OAuth client in your Google Cloud project.
+
+### 1. Google Cloud Console
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) → select or create a project (e.g. `Present`).
+2. **APIs & Services → Library** → enable **Google Drive API**.
+3. **APIs & Services → OAuth consent screen**
+   - User type: **External** (or Internal for Workspace-only).
+   - App name: `Present`
+   - Add your Google account as a **Test user** while the app is in Testing.
+   - Scopes: add `https://www.googleapis.com/auth/drive.readonly` (or add it when creating the client).
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**
+   - Application type: **Desktop app**
+   - Name: `Present desktop`
+   - Create → copy **Client ID** and **Client secret**
+
+Desktop clients allow loopback redirects (`http://127.0.0.1:<port>/oauth2callback`) used by Present’s PKCE flow.
+
+### 2. Give Present the client
+
+**Option A — config file (recommended)**
+
+Write JSON to the path shown in Present → Settings → Google account (also printed if sign-in fails). Typical macOS path:
+
+`~/Library/Application Support/present/google-oauth-client.json`
+
+```json
+{
+  "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+  "clientSecret": "YOUR_CLIENT_SECRET"
+}
+```
+
+**Option B — environment variables**
+
+```bash
+export PRESENT_GOOGLE_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
+export PRESENT_GOOGLE_CLIENT_SECRET="YOUR_CLIENT_SECRET"
+npm run dev
+```
+
+See [`.env.example`](../.env.example).
+
+### 3. Sign in
+
+1. Present → **Settings** (hamburger) → **Sign in with Google**, or menu **Account → Sign in with Google…**
+2. Browser opens → choose the Google account that owns/can open the deck → Allow.
+3. Return to Present. Open a private Slides URL via **Slides**.
+
+Tokens are stored encrypted with Electron **safeStorage** (macOS Keychain-backed) under the app userData folder. Use **Sign out** to delete them.
+
+### 4. Verify with a private deck
+
+After OAuth is configured and you are signed in:
+
+```text
+https://docs.google.com/presentation/d/1anA5y5o2daswP_4sbr4-7mCProqs2urVj_MmC3cBimU/edit?usp=sharing
+```
+
+Anonymous export returns 401 for this restricted file; signed-in Drive export should succeed for an account with access.
+
+## Without OAuth
+
+1. **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides, then Present → **Open**, or
+2. Share → General access → **Anyone with the link** (Viewer), then open the URL in Present.
+
+`?usp=sharing` alone does **not** mean the deck is public.

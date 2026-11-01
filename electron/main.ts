@@ -13,6 +13,19 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
+import {
+  GOOGLE_SLIDES_SHARE_HINT,
+  googleSlidesDisplayName,
+  googleSlidesExportPptxUrls,
+  isPptxZip,
+  parseGoogleSlidesUrl,
+} from '../src/lib/google-slides'
+import {
+  clearGoogleTokens,
+  ensureGoogleSignIn,
+  exportDrivePptx,
+  getGoogleAuthStatus,
+} from './google-oauth'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -152,8 +165,30 @@ function buildMenu() {
             })
           },
         },
+        {
+          label: 'Open Google Slides URL…',
+          accelerator: 'CmdOrCtrl+Shift+O',
+          click: () => {
+            mainWindow?.webContents.send('present:open-google-slides')
+          },
+        },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
+      ],
+    },
+    // Required for Cmd/Ctrl+C/V/X/A in renderer inputs (e.g. Slides URL dialog).
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        ...(isMac ? [{ role: 'pasteAndMatchStyle' as const }] : []),
+        { role: 'delete' },
+        { role: 'selectAll' },
       ],
     },
     {
@@ -178,6 +213,28 @@ function buildMenu() {
         { type: 'separator' },
         { role: 'reload' },
         { role: 'toggleDevTools' },
+      ],
+    },
+    {
+      label: 'Account',
+      submenu: [
+        {
+          label: 'Sign in with Google…',
+          click: () => {
+            void ensureGoogleSignIn().catch((err) => {
+              dialog.showErrorBox(
+                'Google sign-in',
+                err instanceof Error ? err.message : String(err),
+              )
+            })
+          },
+        },
+        {
+          label: 'Sign out of Google',
+          click: () => {
+            void clearGoogleTokens()
+          },
+        },
       ],
     },
     {
@@ -254,6 +311,95 @@ ipcMain.handle('present:read-file', async (_event, filePath: string) => {
   const buf = await fs.readFile(filePath)
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
   return new Uint8Array(buf)
+})
+
+ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => {
+  if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
+    throw new Error('Paste a Google Slides URL.')
+  }
+  const ref = parseGoogleSlidesUrl(rawUrl)
+  if (!ref) {
+    throw new Error(
+      'Unrecognized Google Slides URL. Use a Share / Drive link like https://docs.google.com/presentation/d/FILE_ID/… or https://drive.google.com/file/d/FILE_ID/…',
+    )
+  }
+
+  let exportUrls: string[]
+  try {
+    exportUrls = googleSlidesExportPptxUrls(ref)
+  } catch (err) {
+    throw err instanceof Error ? err : new Error(String(err))
+  }
+
+  const headers = {
+    Accept:
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation,application/octet-stream,*/*',
+    'User-Agent':
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  }
+
+  let lastStatus = 0
+  let sawAuthWall = false
+
+  for (const exportUrl of exportUrls) {
+    const response = await fetch(exportUrl, { redirect: 'follow', headers })
+    lastStatus = response.status
+
+    // Restricted decks often return 401/403; some share states surface as 404 on export.
+    if (response.status === 401 || response.status === 403 || response.status === 404) {
+      sawAuthWall = true
+      continue
+    }
+    if (!response.ok) continue
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (!isPptxZip(buffer)) {
+      sawAuthWall = true
+      continue
+    }
+
+    const disposition = response.headers.get('content-disposition') ?? ''
+    const titleMatch =
+      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
+    const rawTitle = decodeURIComponent(
+      (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
+    )
+
+    return {
+      bytes: new Uint8Array(buffer),
+      fileId: ref.fileId,
+      sourceUrl: ref.sourceUrl,
+      fileName: googleSlidesDisplayName(ref, rawTitle || undefined),
+    }
+  }
+
+  // Private / restricted: Drive export with the signed-in Google account.
+  if (sawAuthWall || lastStatus === 401 || lastStatus === 403 || lastStatus === 404) {
+    try {
+      const authed = await exportDrivePptx(ref.fileId, { interactiveSignIn: true })
+      return {
+        bytes: authed.bytes,
+        fileId: ref.fileId,
+        sourceUrl: ref.sourceUrl,
+        fileName: authed.fileName || googleSlidesDisplayName(ref),
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err)
+      throw new Error(`${detail}\n\n${GOOGLE_SLIDES_SHARE_HINT}`)
+    }
+  }
+  throw new Error(
+    `Google Slides export failed (HTTP ${lastStatus || 'unknown'}). ${GOOGLE_SLIDES_SHARE_HINT}`,
+  )
+})
+
+ipcMain.handle('present:google-auth-status', async () => getGoogleAuthStatus())
+
+ipcMain.handle('present:google-sign-in', async () => ensureGoogleSignIn())
+
+ipcMain.handle('present:google-sign-out', async () => {
+  await clearGoogleTokens()
+  return getGoogleAuthStatus()
 })
 
 ipcMain.handle('present:toggle-fullscreen', () => {
