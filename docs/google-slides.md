@@ -45,11 +45,15 @@ Desktop clients allow loopback redirects (`http://127.0.0.1:<port>/oauth2callbac
 
 ### 2. Give Present the client
 
+**Do not paste client secrets into chat.** Keep them only in the local config file or your shell env.
+
 **Option A — config file (recommended)**
 
-Write JSON to the path shown in Present → Settings → Google account (also printed if sign-in fails). Typical macOS path:
+Path (macOS, Electron `name: present`):
 
 `~/Library/Application Support/present/google-oauth-client.json`
+
+In Present → **Settings → Google account**, use **Open config folder** (writes a template if missing) or **Copy path**, then edit the JSON:
 
 ```json
 {
@@ -57,6 +61,11 @@ Write JSON to the path shown in Present → Settings → Google account (also pr
   "clientSecret": "YOUR_CLIENT_SECRET"
 }
 ```
+
+Click **Recheck**, then **Sign in with Google**.
+
+**Scope Present requests:** `https://www.googleapis.com/auth/drive.readonly`  
+(enough for Drive `files.get` / `files.export` of Slides → PPTX)
 
 **Option B — environment variables**
 
@@ -74,7 +83,7 @@ See [`.env.example`](../.env.example).
 2. Browser opens → choose the Google account that owns/can open the deck → Allow.
 3. Return to Present. Open a private Slides URL via **Slides**.
 
-Tokens are stored encrypted with Electron **safeStorage** (macOS Keychain-backed) under the app userData folder. Use **Sign out** to delete them.
+Tokens are stored encrypted with Electron **safeStorage** (macOS Keychain-backed) as `google-oauth-tokens.bin` next to the client JSON. Use **Sign out** to delete them.
 
 ### 4. Verify with a private deck
 
