@@ -1,0 +1,238 @@
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import type { AnnotateMode, AnnotatePoint, AnnotateStroke } from '@/lib/annotate'
+import { newStrokeId } from '@/lib/annotate'
+
+type Props = {
+  mode: AnnotateMode
+  color: string
+  width: number
+  strokes: AnnotateStroke[]
+  onStrokesChange: (strokes: AnnotateStroke[]) => void
+}
+
+type TrailPoint = AnnotatePoint & { t: number }
+
+/**
+ * Full-bleed canvas over the slide. Draw = persistent ink; laser = fading trail.
+ * Does not affect fit-page / Cameo / same-window rules.
+ */
+export function StageAnnotate({ mode, color, width, strokes, onStrokesChange }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const strokesRef = useRef(strokes)
+  const draftRef = useRef<AnnotateStroke | null>(null)
+  const laserTrailRef = useRef<TrailPoint[]>([])
+  const colorRef = useRef(color)
+  const widthRef = useRef(width)
+  const modeRef = useRef(mode)
+  const activePointer = useRef<number | null>(null)
+  const rafRef = useRef(0)
+
+  strokesRef.current = strokes
+  colorRef.current = color
+  widthRef.current = width
+  modeRef.current = mode
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const parent = canvas.parentElement
+    if (!parent) return
+
+    const paint = () => {
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const dpr = window.devicePixelRatio || 1
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const cssW = canvas.clientWidth
+      const cssH = canvas.clientHeight
+      ctx.clearRect(0, 0, cssW, cssH)
+
+      const all = [...strokesRef.current]
+      if (draftRef.current) all.push(draftRef.current)
+      for (const stroke of all) {
+        drawStroke(ctx, stroke, cssW, cssH, 1)
+      }
+
+      const trail = laserTrailRef.current
+      if (trail.length > 0) {
+        const c = colorRef.current
+        const w = widthRef.current
+        ctx.save()
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        for (let i = 1; i < trail.length; i++) {
+          const a = trail[i - 1]
+          const b = trail[i]
+          const age = i / Math.max(1, trail.length - 1)
+          ctx.strokeStyle = withAlpha(c, 0.12 + age * 0.8)
+          ctx.lineWidth = w * (0.35 + age * 0.85)
+          ctx.shadowColor = c
+          ctx.shadowBlur = 10 * age
+          ctx.beginPath()
+          ctx.moveTo(a.x * cssW, a.y * cssH)
+          ctx.lineTo(b.x * cssW, b.y * cssH)
+          ctx.stroke()
+        }
+        const tip = trail[trail.length - 1]
+        ctx.fillStyle = c
+        ctx.shadowBlur = 16
+        ctx.beginPath()
+        ctx.arc(tip.x * cssW, tip.y * cssH, Math.max(3.5, w * 0.75), 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+    }
+
+    const resize = () => {
+      const rect = parent.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const w = Math.max(1, Math.floor(rect.width))
+      const h = Math.max(1, Math.floor(rect.height))
+      const nextW = Math.floor(w * dpr)
+      const nextH = Math.floor(h * dpr)
+      if (canvas.width !== nextW || canvas.height !== nextH) {
+        canvas.width = nextW
+        canvas.height = nextH
+        canvas.style.width = `${w}px`
+        canvas.style.height = `${h}px`
+      }
+      paint()
+    }
+
+    const loop = () => {
+      const now = performance.now()
+      laserTrailRef.current = laserTrailRef.current.filter((p) => now - p.t < 420)
+      paint()
+      rafRef.current = requestAnimationFrame(loop)
+    }
+
+    resize()
+    const ro = new ResizeObserver(resize)
+    ro.observe(parent)
+    rafRef.current = requestAnimationFrame(loop)
+
+    return () => {
+      ro.disconnect()
+      cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    // Ensure committed strokes repaint immediately when the array identity changes.
+    draftRef.current = draftRef.current
+  }, [strokes])
+
+  function normFromEvent(e: ReactPointerEvent<HTMLCanvasElement>): AnnotatePoint | null {
+    const canvas = canvasRef.current
+    if (!canvas) return null
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    return {
+      x: clamp01((e.clientX - rect.left) / rect.width),
+      y: clamp01((e.clientY - rect.top) / rect.height),
+    }
+  }
+
+  function onPointerDown(e: ReactPointerEvent<HTMLCanvasElement>) {
+    if (mode !== 'draw' || e.button !== 0) return
+    const pt = normFromEvent(e)
+    if (!pt) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    activePointer.current = e.pointerId
+    draftRef.current = {
+      id: newStrokeId(),
+      points: [pt],
+      color,
+      width,
+      kind: 'draw',
+    }
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLCanvasElement>) {
+    const pt = normFromEvent(e)
+    if (!pt) return
+
+    if (modeRef.current === 'laser') {
+      laserTrailRef.current.push({ ...pt, t: performance.now() })
+      if (laserTrailRef.current.length > 56) laserTrailRef.current.shift()
+      return
+    }
+
+    if (mode !== 'draw' || activePointer.current !== e.pointerId || !draftRef.current) return
+    draftRef.current.points.push(pt)
+  }
+
+  function endStroke(e: ReactPointerEvent<HTMLCanvasElement>) {
+    if (mode !== 'draw' || activePointer.current !== e.pointerId) return
+    activePointer.current = null
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {
+      // ignore
+    }
+    const draft = draftRef.current
+    draftRef.current = null
+    if (draft && draft.points.length > 0) {
+      onStrokesChange([...strokesRef.current, draft])
+    }
+  }
+
+  function onPointerLeave() {
+    if (modeRef.current === 'laser') {
+      // trail continues to fade via rAF
+    }
+  }
+
+  const interactive = mode === 'draw' || mode === 'laser'
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`stage-annotate ${mode !== 'off' ? `is-${mode}` : 'is-off'}`}
+      aria-hidden={mode === 'off'}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endStroke}
+      onPointerCancel={endStroke}
+      onPointerLeave={onPointerLeave}
+      style={{ pointerEvents: interactive ? 'auto' : 'none' }}
+    />
+  )
+}
+
+function drawStroke(
+  ctx: CanvasRenderingContext2D,
+  stroke: AnnotateStroke,
+  cssW: number,
+  cssH: number,
+  alpha: number,
+) {
+  if (stroke.points.length === 0) return
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = withAlpha(stroke.color, alpha)
+  ctx.lineWidth = stroke.width
+  ctx.beginPath()
+  stroke.points.forEach((p, i) => {
+    const x = p.x * cssW
+    const y = p.y * cssH
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.stroke()
+  ctx.restore()
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  const raw = hex.replace('#', '')
+  if (raw.length !== 6) return hex
+  const r = Number.parseInt(raw.slice(0, 2), 16)
+  const g = Number.parseInt(raw.slice(2, 4), 16)
+  const b = Number.parseInt(raw.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function clamp01(n: number): number {
+  return Math.min(1, Math.max(0, n))
+}

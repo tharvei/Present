@@ -8,7 +8,11 @@ import {
 import '@extend-ai/react-pptx/styles.css'
 import { CameoSlot } from './CameoSlot'
 import { Filmstrip } from './Filmstrip'
+import { HiFiStage } from './HiFiStage'
+import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
+import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
+import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 type Props = {
   source: ArrayBuffer
@@ -16,6 +20,13 @@ type Props = {
   filmstripCollapsed: boolean
   pointerEnabled: boolean
   cameoEnabled: boolean
+  annotateMode: AnnotateMode
+  annotateColor: string
+  annotateWidth: number
+  annotateStrokes: AnnotateStroke[]
+  onAnnotateStrokesChange: (strokes: AnnotateStroke[]) => void
+  /** Concrete engine after Auto resolution — sticky for this deck. */
+  resolvedStageEngine: ResolvedStageEngine
   onToggleFilmstrip: () => void
   onCameoDenied?: (message: string) => void
   onParsed?: (presentation: ParsedPresentation) => void
@@ -28,6 +39,12 @@ export function DeckWorkspace({
   filmstripCollapsed,
   pointerEnabled,
   cameoEnabled,
+  annotateMode,
+  annotateColor,
+  annotateWidth,
+  annotateStrokes,
+  onAnnotateStrokesChange,
+  resolvedStageEngine,
   onToggleFilmstrip,
   onCameoDenied,
   onParsed,
@@ -37,6 +54,9 @@ export function DeckWorkspace({
   const stageRef = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
+  const useHiFi = resolvedStageEngine === 'hifi'
+  // Pointer glow cursor stays available unless draw/laser are capturing the stage.
+  const pointerActive = pointerEnabled && annotateMode === 'off'
 
   const visibleWindow = useMemo(() => {
     const start = Math.max(0, currentIndex - 4)
@@ -73,16 +93,26 @@ export function DeckWorkspace({
         e.key === ' '
       ) {
         e.preventDefault()
-        void viewer.controller?.next()
+        if (useHiFi) {
+          setCurrentIndex((i) => Math.min(slideCount - 1, i + 1))
+        } else {
+          void viewer.controller?.next()
+        }
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault()
-        void viewer.controller?.previous()
+        if (useHiFi) {
+          setCurrentIndex((i) => Math.max(0, i - 1))
+        } else {
+          void viewer.controller?.previous()
+        }
       } else if (e.key === 'Home') {
         e.preventDefault()
-        void viewer.controller?.goToSlide(0)
+        if (useHiFi) setCurrentIndex(0)
+        else void viewer.controller?.goToSlide(0)
       } else if (e.key === 'End' && slideCount > 0) {
         e.preventDefault()
-        void viewer.controller?.goToSlide(slideCount - 1)
+        if (useHiFi) setCurrentIndex(slideCount - 1)
+        else void viewer.controller?.goToSlide(slideCount - 1)
       } else if (e.key === 'f' || e.key === 'F') {
         void window.present?.toggleFullscreen()
       } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
@@ -93,19 +123,17 @@ export function DeckWorkspace({
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewer.controller, slideCount, onToggleFilmstrip])
+  }, [viewer.controller, slideCount, onToggleFilmstrip, useHiFi])
 
-  // Keep contain-fit when the stage size changes (window resize, filmstrip toggle).
   useEffect(() => {
     const node = stageRef.current
-    if (!node) return
+    if (!node || useHiFi) return
 
     let frame = 0
     let second = 0
     const refit = () => {
       cancelAnimationFrame(frame)
       cancelAnimationFrame(second)
-      // Double rAF so layout settles after the filmstrip mounts/unmounts.
       frame = requestAnimationFrame(() => {
         second = requestAnimationFrame(() => {
           void viewer.controller?.setZoom('fit-page')
@@ -121,15 +149,15 @@ export function DeckWorkspace({
       cancelAnimationFrame(second)
       observer.disconnect()
     }
-  }, [viewer.controller, filmstripCollapsed, slideCount])
+  }, [viewer.controller, filmstripCollapsed, slideCount, useHiFi])
 
-  // Explicit refit when the sidebar toggles (in case ResizeObserver batches oddly).
   useEffect(() => {
+    if (useHiFi) return
     const id = window.setTimeout(() => {
       void viewer.controller?.setZoom('fit-page')
     }, 0)
     return () => window.clearTimeout(id)
-  }, [filmstripCollapsed, viewer.controller])
+  }, [filmstripCollapsed, viewer.controller, useHiFi])
 
   return (
     <>
@@ -139,40 +167,57 @@ export function DeckWorkspace({
           currentIndex={currentIndex}
           onSelect={(index) => {
             setCurrentIndex(index)
-            void viewer.controller?.goToSlide(index)
+            if (!useHiFi) void viewer.controller?.goToSlide(index)
           }}
         />
       )}
       <StagePointer
-        enabled={pointerEnabled}
+        enabled={pointerActive}
         className="stage"
         aria-label={`${fileName} — slide ${currentIndex + 1}`}
       >
         <div className="stage-frame stage-frame--oss" ref={stageRef}>
-          <ReactPptxViewer
-            ref={viewer.ref}
-            source={source}
-            mode="slide"
-            slideIndex={currentIndex}
-            zoom="fit-page"
-            height="100%"
-            showToolbar={false}
-            showThumbnails={false}
-            showNotes={false}
-            showSlideLabels={false}
-            className="pptx-stage-viewer"
-            viewportClassName="pptx-stage-viewport"
-            onReady={() => {
-              void viewer.controller?.setZoom('fit-page')
-            }}
-            onLoad={(presentation) => {
-              setSlideCount(presentation.document.slides.length)
-              onParsed?.(presentation)
-              void viewer.controller?.setZoom('fit-page')
-            }}
-            onSlideChange={(index) => setCurrentIndex(index)}
-            onError={(err) => onError?.(err.message)}
-            renderLoading={() => <div className="stage-loading">Rendering slides…</div>}
+          <div className={`stage-engine ${useHiFi ? 'is-hidden' : ''}`} aria-hidden={useHiFi}>
+            <ReactPptxViewer
+              ref={viewer.ref}
+              source={source}
+              mode="slide"
+              slideIndex={currentIndex}
+              zoom="fit-page"
+              height="100%"
+              showToolbar={false}
+              showThumbnails={false}
+              showNotes={false}
+              showSlideLabels={false}
+              className="pptx-stage-viewer"
+              viewportClassName="pptx-stage-viewport"
+              onReady={() => {
+                void viewer.controller?.setZoom('fit-page')
+              }}
+              onLoad={(presentation) => {
+                setSlideCount(presentation.document.slides.length)
+                onParsed?.(presentation)
+                void viewer.controller?.setZoom('fit-page')
+              }}
+              onSlideChange={(index) => setCurrentIndex(index)}
+              onError={(err) => onError?.(err.message)}
+              renderLoading={() => <div className="stage-loading">Rendering slides…</div>}
+            />
+          </div>
+          {useHiFi && (
+            <HiFiStage
+              source={source}
+              slideIndex={currentIndex}
+              onSlideCount={(count) => setSlideCount(count)}
+              onError={onError}
+            />
+          )}
+          <StageAnnotate
+            mode={annotateMode}
+            color={annotateColor}
+            width={annotateWidth}
+            strokes={annotateStrokes}
+            onStrokesChange={onAnnotateStrokesChange}
           />
           <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
         </div>

@@ -1,4 +1,4 @@
-# Roadmap hooks (not implemented)
+# Roadmap hooks
 
 ## Cameo (shipped baseline)
 
@@ -8,10 +8,20 @@
 - Overlay stays on the current window/display and does not affect fit-page stage fill
 - Later: resize handle, device picker, optional un-mirrored mode in Settings
 
-## Laser / drawing (later)
+## Laser / drawing (shipped baseline)
 
-- Suggested surface: overlay canvas sibling to `.stage-frame`
-- Keep tools off by default so the stage stays clean
+- Titlebar **Laser** / **Draw** + ink controls (color / width / Clear)
+- Overlay canvas: `src/components/StageAnnotate.tsx` (session-only strokes)
+- Coexists with Pointer (Pointer glow pauses while Laser/Draw capture) and Cameo
+- Later: per-slide stroke buckets, undo, remote laser for call sharing
+
+## Render fidelity
+
+- See [`docs/render-fidelity.md`](./render-fidelity.md)
+- Default stage: `@extend-ai/react-pptx`
+- Experimental Hi‑fi stage: `@aiden0z/pptx-renderer` (Settings → Auto / Extend / Hi‑fi)
+- Auto: per-deck OOXML connector scan (`src/lib/connector-heaviness.ts`); sticky for the open deck
+- Follow-up: optional LibreOffice/`soffice` raster export when installed
 
 ## Other formats (later)
 
@@ -26,5 +36,5 @@
 
 ## Rendering policy
 
-- Prefer maintained OSS for PPTX fidelity (`@extend-ai/react-pptx` today) over custom OOXML reimplementation
+- Prefer maintained OSS for PPTX fidelity over custom OOXML reimplementation
 - Record new dependency licenses in `NOTICE.md` / README when adding packages

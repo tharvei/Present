@@ -61,7 +61,7 @@ export default defineConfig({
   optimizeDeps: {
     // Prebundle so CJS deps (regl, react-dom/server) get ESM interop.
     // Worker file is restored by pptxWorkerAssets().
-    include: ['@extend-ai/react-pptx', 'regl'],
+    include: ['@extend-ai/react-pptx', '@aiden0z/pptx-renderer', 'regl'],
   },
   worker: {
     format: 'es',

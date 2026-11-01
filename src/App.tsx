@@ -1,10 +1,28 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { AnnotateControls } from './components/AnnotateControls'
 import { DeckWorkspace } from './components/DeckWorkspace'
 import { RecentMenu } from './components/RecentMenu'
 import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
+import {
+  DEFAULT_ANNOTATE_COLOR,
+  DEFAULT_ANNOTATE_WIDTH,
+  type AnnotateMode,
+  type AnnotateStroke,
+} from '@/lib/annotate'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
+import {
+  analyzeConnectorHeaviness,
+  autoPickFromHeaviness,
+} from '@/lib/connector-heaviness'
+import {
+  readStageEnginePreference,
+  resolveStageEngine,
+  storeStageEnginePreference,
+  type ResolvedStageEngine,
+  type StageEnginePreference,
+} from '@/lib/stage-engine'
 import {
   applyResolvedTheme,
   readStoredTheme,
@@ -28,12 +46,69 @@ export default function App() {
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [pointerEnabled, setPointerEnabled] = useState(false)
   const [cameoEnabled, setCameoEnabled] = useState(false)
+  const [annotateMode, setAnnotateMode] = useState<AnnotateMode>('off')
+  const [annotateColor, setAnnotateColor] = useState<string>(DEFAULT_ANNOTATE_COLOR)
+  const [annotateWidth, setAnnotateWidth] = useState<number>(DEFAULT_ANNOTATE_WIDTH)
+  const [annotateStrokes, setAnnotateStrokes] = useState<AnnotateStroke[]>([])
+  const [stageEnginePreference, setStageEnginePreference] = useState<StageEnginePreference>(() =>
+    readStageEnginePreference(),
+  )
+  const [autoPick, setAutoPick] = useState<ResolvedStageEngine | null>(null)
+  const [autoReason, setAutoReason] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+  const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
+
+  useEffect(() => {
+    storeStageEnginePreference(stageEnginePreference)
+  }, [stageEnginePreference])
+
+  useEffect(() => {
+    if (!deck) {
+      setAutoPick(null)
+      setAutoReason(null)
+      return
+    }
+    if (stageEnginePreference !== 'auto') {
+      setAutoReason(null)
+      return
+    }
+
+    let cancelled = false
+    setAutoPick(null)
+    setAutoReason(null)
+    void analyzeConnectorHeaviness(deck.source)
+      .then((report) => {
+        if (cancelled) return
+        const pick = autoPickFromHeaviness(report)
+        setAutoPick(pick)
+        setAutoReason(
+          pick === 'hifi'
+            ? `Hi‑fi — ${report.reason}`
+            : `Extend — ${report.reason}`,
+        )
+        console.info('[present] stage auto-pick', pick, report.reason)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setAutoPick('extend')
+        setAutoReason(
+          `Extend — scan failed (${err instanceof Error ? err.message : 'unknown'})`,
+        )
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [deck, stageEnginePreference])
+
+  function setAnnotateTool(next: AnnotateMode) {
+    setAnnotateMode((current) => (current === next ? 'off' : next))
+  }
 
   useEffect(() => {
     const apply = () => applyResolvedTheme(resolveTheme(themePreference))
@@ -85,6 +160,8 @@ export default function App() {
         fileName: fileNameFromPath(filePath),
         source,
       })
+      setAnnotateStrokes([])
+      setAnnotateMode('off')
       setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
@@ -167,6 +244,39 @@ export default function App() {
           {deck && (
             <button
               type="button"
+              className={`ghost-btn ${annotateMode === 'laser' ? 'is-pressed' : ''}`}
+              onClick={() => setAnnotateTool('laser')}
+              aria-pressed={annotateMode === 'laser'}
+              title="Laser pointer on the stage"
+            >
+              Laser
+            </button>
+          )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${annotateMode === 'draw' ? 'is-pressed' : ''}`}
+              onClick={() => setAnnotateTool('draw')}
+              aria-pressed={annotateMode === 'draw'}
+              title="Freehand draw on the stage"
+            >
+              Draw
+            </button>
+          )}
+          {deck && annotateMode !== 'off' && (
+            <AnnotateControls
+              mode={annotateMode}
+              color={annotateColor}
+              width={annotateWidth}
+              canClear={annotateStrokes.length > 0}
+              onColorChange={setAnnotateColor}
+              onWidthChange={setAnnotateWidth}
+              onClear={() => setAnnotateStrokes([])}
+            />
+          )}
+          {deck && (
+            <button
+              type="button"
               className={`ghost-btn ${cameoEnabled ? 'is-pressed' : ''}`}
               onClick={() => setCameoEnabled((v) => !v)}
               aria-pressed={cameoEnabled}
@@ -194,7 +304,22 @@ export default function App() {
           >
             Full screen
           </button>
-          <SettingsMenu theme={themePreference} onThemeChange={setThemePreference} />
+          <SettingsMenu
+            theme={themePreference}
+            onThemeChange={setThemePreference}
+            annotateMode={annotateMode}
+            annotateColor={annotateColor}
+            annotateWidth={annotateWidth}
+            canClearAnnotate={annotateStrokes.length > 0}
+            onAnnotateColorChange={setAnnotateColor}
+            onAnnotateWidthChange={setAnnotateWidth}
+            onClearAnnotate={() => setAnnotateStrokes([])}
+            stageEnginePreference={stageEnginePreference}
+            onStageEnginePreferenceChange={setStageEnginePreference}
+            resolvedStageEngine={resolvedStageEngine}
+            autoReason={autoReason}
+            showAnnotateTools={Boolean(deck)}
+          />
         </div>
       </header>
 
@@ -213,6 +338,12 @@ export default function App() {
             filmstripCollapsed={filmstripCollapsed}
             pointerEnabled={pointerEnabled}
             cameoEnabled={cameoEnabled}
+            annotateMode={annotateMode}
+            annotateColor={annotateColor}
+            annotateWidth={annotateWidth}
+            annotateStrokes={annotateStrokes}
+            onAnnotateStrokesChange={setAnnotateStrokes}
+            resolvedStageEngine={resolvedStageEngine}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
               setCameoEnabled(false)

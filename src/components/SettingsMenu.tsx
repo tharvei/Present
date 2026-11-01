@@ -1,10 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AnnotateControls } from './AnnotateControls'
 import { ThemeControl } from './ThemeControl'
+import type { AnnotateMode } from '@/lib/annotate'
 import type { ThemePreference } from '@/lib/theme'
+import type { ResolvedStageEngine, StageEnginePreference } from '@/lib/stage-engine'
 
 type Props = {
   theme: ThemePreference
   onThemeChange: (value: ThemePreference) => void
+  annotateMode: AnnotateMode
+  annotateColor: string
+  annotateWidth: number
+  canClearAnnotate: boolean
+  onAnnotateColorChange: (color: string) => void
+  onAnnotateWidthChange: (width: number) => void
+  onClearAnnotate: () => void
+  stageEnginePreference: StageEnginePreference
+  onStageEnginePreferenceChange: (engine: StageEnginePreference) => void
+  resolvedStageEngine: ResolvedStageEngine
+  autoReason?: string | null
+  showAnnotateTools?: boolean
 }
 
 function HamburgerIcon({ size = 16 }: { size?: number }) {
@@ -24,8 +39,23 @@ function HamburgerIcon({ size = 16 }: { size?: number }) {
   )
 }
 
-/** Right-side hamburger: settings (theme) for now. */
-export function SettingsMenu({ theme, onThemeChange }: Props) {
+/** Right-side hamburger: theme, annotate ink, stage engine. */
+export function SettingsMenu({
+  theme,
+  onThemeChange,
+  annotateMode,
+  annotateColor,
+  annotateWidth,
+  canClearAnnotate,
+  onAnnotateColorChange,
+  onAnnotateWidthChange,
+  onClearAnnotate,
+  stageEnginePreference,
+  onStageEnginePreferenceChange,
+  resolvedStageEngine,
+  autoReason = null,
+  showAnnotateTools = false,
+}: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -70,6 +100,63 @@ export function SettingsMenu({ theme, onThemeChange }: Props) {
               Theme
             </p>
             <ThemeControl value={theme} onChange={onThemeChange} />
+          </div>
+          {showAnnotateTools && (
+            <div className="settings-section" role="none">
+              <p className="settings-label">Ink (laser / draw)</p>
+              <AnnotateControls
+                mode={annotateMode}
+                color={annotateColor}
+                width={annotateWidth}
+                canClear={canClearAnnotate}
+                onColorChange={onAnnotateColorChange}
+                onWidthChange={onAnnotateWidthChange}
+                onClear={onClearAnnotate}
+              />
+            </div>
+          )}
+          <div className="settings-section" role="none">
+            <p className="settings-label" id={`${menuId}-engine`}>
+              Stage engine
+            </p>
+            <div className="theme-control" role="group" aria-labelledby={`${menuId}-engine`}>
+              <button
+                type="button"
+                className={`theme-chip ${stageEnginePreference === 'auto' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'auto'}
+                onClick={() => onStageEnginePreferenceChange('auto')}
+                title="Extend by default; Hi‑fi when the open deck looks connector-heavy"
+              >
+                Auto
+              </button>
+              <button
+                type="button"
+                className={`theme-chip ${stageEnginePreference === 'extend' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'extend'}
+                onClick={() => onStageEnginePreferenceChange('extend')}
+                title="Always @extend-ai/react-pptx"
+              >
+                Extend
+              </button>
+              <button
+                type="button"
+                className={`theme-chip ${stageEnginePreference === 'hifi' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'hifi'}
+                onClick={() => onStageEnginePreferenceChange('hifi')}
+                title="Always experimental Hi‑fi (@aiden0z/pptx-renderer)"
+              >
+                Hi‑fi
+              </button>
+            </div>
+            <p className="settings-hint">
+              Using <strong>{resolvedStageEngine === 'hifi' ? 'Hi‑fi' : 'Extend'}</strong>
+              {stageEnginePreference === 'auto'
+                ? autoReason
+                  ? ` — Auto (${autoReason})`
+                  : ' — Auto (scanning…)'
+                : ' — manual'}
+              . Filmstrip stays on Extend.
+            </p>
           </div>
         </div>
       )}
