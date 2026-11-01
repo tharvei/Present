@@ -18,8 +18,14 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
+  const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
 
   useEffect(() => {
+    if (!hasPresentApi) {
+      setError('Present bridge failed to load (preload). Restart the app.')
+      return
+    }
+
     let cancelled = false
     void warmPptxEngine()
       .then(() => {
@@ -33,20 +39,26 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [hasPresentApi])
 
   async function loadPath(filePath: string) {
+    if (!window.present) {
+      setError('Present bridge unavailable.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
-      const buffer = await window.present.readFile(filePath)
-      // Detach a copy so Electron's transferable buffer cannot be neutered later.
-      const source = buffer.slice(0)
+      const bytes = await window.present.readFile(filePath)
+      const copy = new Uint8Array(bytes.byteLength)
+      copy.set(bytes)
+      const source = copy.buffer
       setDeck({
         filePath,
         fileName: fileNameFromPath(filePath),
         source,
       })
+      console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
       setDeck(null)
@@ -56,12 +68,20 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (!window.present) return
+
     const offFile = window.present.onFileOpened((filePath) => {
       void loadPath(filePath)
     })
     const offStrip = window.present.onToggleFilmstrip(() => {
       setFilmstripCollapsed((v) => !v)
     })
+
+    // Register listeners first, then ask main for any queued path (PRESENT_OPEN / early Open).
+    void window.present.ready().then((queued) => {
+      if (queued) void loadPath(queued)
+    })
+
     return () => {
       offFile()
       offStrip()
@@ -69,8 +89,12 @@ export default function App() {
   }, [])
 
   async function onOpen() {
-    const path = await window.present.openDialog()
-    if (path) await loadPath(path)
+    if (!window.present) {
+      setError('Present bridge unavailable.')
+      return
+    }
+    // Dialog emits present:file-opened via main; avoid a double load here.
+    await window.present.openDialog()
   }
 
   return (
@@ -81,19 +105,26 @@ export default function App() {
           {deck && <span className="deck-name">{deck.fileName}</span>}
         </div>
         <div className="titlebar-actions">
-          <button type="button" className="ghost-btn" onClick={() => void onOpen()}>
+          <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>
           <button
             type="button"
             className="ghost-btn"
-            onClick={() => void window.present.toggleFullscreen()}
+            onClick={() => void window.present?.toggleFullscreen()}
             title="Fullscreen on this display (F)"
+            disabled={!hasPresentApi}
           >
             Full screen
           </button>
         </div>
       </header>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
 
       <div className="workspace">
         {deck ? (
@@ -104,6 +135,9 @@ export default function App() {
             filmstripCollapsed={filmstripCollapsed}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onError={(message) => setError(message)}
+            onParsed={(presentation) => {
+              console.info('[present] parsed slides', presentation.document.slides.length)
+            }}
           />
         ) : (
           <main className="empty-state">
@@ -116,12 +150,18 @@ export default function App() {
                 type="button"
                 className="primary-btn"
                 onClick={() => void onOpen()}
-                disabled={loading || !engineReady}
+                disabled={loading || !engineReady || !hasPresentApi}
               >
-                {loading ? 'Opening…' : engineReady ? 'Open a .pptx' : 'Preparing engine…'}
+                {!hasPresentApi
+                  ? 'Bridge unavailable'
+                  : loading
+                    ? 'Opening…'
+                    : engineReady
+                      ? 'Open a .pptx'
+                      : 'Preparing engine…'}
               </button>
-              {error && <p className="error-text">{error}</p>}
               <p className="empty-hint">⌘O open · arrows navigate · F fullscreen · ⌘\\ filmstrip</p>
+              <p className="empty-hint">Sample: samples/demo.pptx</p>
             </div>
             <div className="empty-glow" aria-hidden />
           </main>

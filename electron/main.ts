@@ -13,8 +13,23 @@ process.env.VITE_PUBLIC = process.env.VITE_DEV_SERVER_URL
   : process.env.DIST
 
 let mainWindow: BrowserWindow | null = null
+let rendererReady = false
+let pendingOpenPath: string | null = process.env.PRESENT_OPEN?.trim() || null
+
+function sendOpen(filePath: string) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingOpenPath = filePath
+    return
+  }
+  if (!rendererReady) {
+    pendingOpenPath = filePath
+    return
+  }
+  mainWindow.webContents.send('present:file-opened', filePath)
+}
 
 function createWindow() {
+  rendererReady = false
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -27,11 +42,16 @@ function createWindow() {
     // Stay on the display where the window was created / currently lives.
     // Do not set fullscreenable tricks or multi-display presenter mode.
     webPreferences: {
-      preload: path.join(__dirname, 'preload.mjs'),
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
     },
+  })
+
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    const tag = ['verbose', 'info', 'warning', 'error'][level] ?? String(level)
+    console.log(`[renderer:${tag}] ${message} (${sourceId}:${line})`)
   })
 
   if (process.env.VITE_DEV_SERVER_URL) {
@@ -42,6 +62,7 @@ function createWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null
+    rendererReady = false
   })
 }
 
@@ -125,10 +146,11 @@ async function openPresentationDialog(): Promise<string | null> {
     title: 'Open presentation',
     properties: ['openFile'],
     filters: [{ name: 'PowerPoint', extensions: ['pptx'] }],
+    defaultPath: path.join(__dirname, '../samples'),
   })
   if (result.canceled || result.filePaths.length === 0) return null
   const filePath = result.filePaths[0]
-  mainWindow.webContents.send('present:file-opened', filePath)
+  sendOpen(filePath)
   return filePath
 }
 
@@ -145,11 +167,32 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
+ipcMain.handle('present:renderer-ready', () => {
+  rendererReady = true
+  const queued = pendingOpenPath
+  pendingOpenPath = null
+  // Return the queued path once; the renderer loads it directly (avoid double event).
+  return queued
+})
+
 ipcMain.handle('present:open-dialog', async () => openPresentationDialog())
 
+ipcMain.handle('present:open-path', async (_event, filePath: string) => {
+  if (typeof filePath !== 'string' || filePath.length === 0) {
+    throw new Error('Missing file path.')
+  }
+  await fs.access(filePath)
+  sendOpen(filePath)
+  return filePath
+})
+
 ipcMain.handle('present:read-file', async (_event, filePath: string) => {
+  if (typeof filePath !== 'string' || filePath.length === 0) {
+    throw new Error('Missing file path.')
+  }
   const buf = await fs.readFile(filePath)
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+  // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
+  return new Uint8Array(buf)
 })
 
 ipcMain.handle('present:toggle-fullscreen', () => {

@@ -4,8 +4,13 @@ import type { PresentApi } from '../electron/preload'
 
 declare global {
   interface Window {
-    present: PresentApi
+    present?: PresentApi
   }
+}
+
+declare module 'regl' {
+  const createREGL: unknown
+  export default createREGL
 }
 
 declare module '@extend-ai/react-pptx/pptx_wasm_bg.wasm?url' {

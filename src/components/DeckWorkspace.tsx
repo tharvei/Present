@@ -63,7 +63,7 @@ export function DeckWorkspace({
         e.preventDefault()
         void viewer.controller?.goToSlide(slideCount - 1)
       } else if (e.key === 'f' || e.key === 'F') {
-        void window.present.toggleFullscreen()
+        void window.present?.toggleFullscreen()
       } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         onToggleFilmstrip()

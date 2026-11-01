@@ -129,6 +129,15 @@ button {
   transform: none;
 }
 
+.error-banner {
+  margin: 0;
+  padding: 8px 16px 8px 78px;
+  background: rgba(224, 122, 95, 0.16);
+  color: #f0c2b5;
+  border-bottom: 1px solid rgba(224, 122, 95, 0.35);
+  font-size: 0.85rem;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: auto 1fr;
