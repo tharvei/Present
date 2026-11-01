@@ -69,13 +69,17 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## Packaged macOS `.dmg`
 
 ```bash
+# Signed + notarized (Developer ID) — see docs/mac-signing.md
 npm run dist:mac
+
+# Unsigned (no Keychain cert / no Apple auth)
+npm run dist:mac:unsigned
 ```
 
-Builds the Vite/Electron app, then runs **electron-builder** (`dmg` + `zip`) into `release/`, using `build/icon.icns`.
+Builds into `release/` with `build/icon.icns`. Signing uses **Developer ID Application: Trygve Harvei (WX838P2L79)**; notarization needs `APPLE_ID` + app-specific password (or API key) in the environment / gitignored `.env.signing.local` — never commit secrets.
 
-- **Unsigned is OK** for local/Trygve use when Apple signing/notarization isn’t configured (`CSC_IDENTITY_AUTO_DISCOVERY=false` is set in the script). Gatekeeper may require right-click → Open the first time.
 - Published builds: **[GitHub Releases](https://github.com/tharvei/Present/releases)** — download the latest `Present-*.dmg` asset.
+- Full signing steps: [`docs/mac-signing.md`](docs/mac-signing.md)
 
 ## App icon
 
@@ -87,9 +91,7 @@ Builds the Vite/Electron app, then runs **electron-builder** (`dmg` + `zip`) int
 
 - LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
 - Apple Keynote as a first-class target (legacy `.ppt` may already open via the OSS engine)
-- Signed / notarized Mac builds (optional; unsigned DMG works with Gatekeeper override)
-
-See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
+See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes. See [`docs/mac-signing.md`](docs/mac-signing.md) for Developer ID + notarize.
 
 ## License
 

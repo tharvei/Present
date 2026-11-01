@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "postinstall": "node ./scripts/ensure-electron-path.mjs",
-    "dist:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip"
+    "dist:mac": "node ./scripts/dist-mac.mjs",
+    "dist:mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip && node ./scripts/copy-release-artifacts.mjs"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.4.0",
@@ -41,13 +42,22 @@
   "build": {
     "appId": "app.present.desktop",
     "productName": "Present",
+    "afterPack": "./scripts/after-pack-strip-xattr.cjs",
     "directories": {
-      "output": "release",
+      "output": "/tmp/present-electron-release",
       "buildResources": "build"
     },
     "mac": {
       "icon": "build/icon.icns",
       "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Present shows your camera as a Cameo overlay on the stage."
+      },
+      "notarize": true,
       "target": [
         "dmg",
         "zip"
