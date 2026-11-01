@@ -6,6 +6,9 @@ type Props = {
   mode: AnnotateMode
   color: string
   width: number
+  /** Current slide — used to drop ephemeral laser/draft when navigating. */
+  slideIndex: number
+  /** Draw strokes for this slide only (laser is never stored here). */
   strokes: AnnotateStroke[]
   onStrokesChange: (strokes: AnnotateStroke[]) => void
 }
@@ -13,10 +16,10 @@ type Props = {
 type TrailPoint = AnnotatePoint & { t: number }
 
 /**
- * Full-bleed canvas over the slide. Draw = persistent ink; laser = fading trail.
+ * Full-bleed canvas over the slide. Draw = per-slide ink; laser = fading trail.
  * Does not affect fit-page / Cameo / same-window rules.
  */
-export function StageAnnotate({ mode, color, width, strokes, onStrokesChange }: Props) {
+export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrokesChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const strokesRef = useRef(strokes)
   const draftRef = useRef<AnnotateStroke | null>(null)
@@ -31,6 +34,13 @@ export function StageAnnotate({ mode, color, width, strokes, onStrokesChange }: 
   colorRef.current = color
   widthRef.current = width
   modeRef.current = mode
+
+  // Laser is ephemeral; abandon in-progress draw when the slide changes.
+  useEffect(() => {
+    laserTrailRef.current = []
+    draftRef.current = null
+    activePointer.current = null
+  }, [slideIndex])
 
   useEffect(() => {
     const canvas = canvasRef.current
