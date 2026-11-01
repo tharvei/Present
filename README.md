@@ -32,6 +32,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
+| Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
 | High-visibility pointer | Titlebar **Pointer** toggle |

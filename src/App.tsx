@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
+import { RecentMenu } from './components/RecentMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
 import { ThemeControl } from './components/ThemeControl'
 import { warmPptxEngine } from './lib/pptx-engine'
+import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
 import {
   applyResolvedTheme,
   readStoredTheme,
@@ -29,6 +31,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
+  const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
 
   useEffect(() => {
@@ -81,6 +84,7 @@ export default function App() {
         fileName: fileNameFromPath(filePath),
         source,
       })
+      setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
@@ -152,6 +156,13 @@ export default function App() {
               Pointer
             </button>
           )}
+          <RecentMenu
+            paths={recentPaths}
+            disabled={!hasPresentApi || loading}
+            onPick={(filePath) => {
+              void loadPath(filePath)
+            }}
+          />
           <button type="button" className="ghost-btn" onClick={() => void onOpen()} disabled={!hasPresentApi}>
             Open
           </button>

@@ -231,6 +231,71 @@ button {
   border-color: var(--chip-active-border);
 }
 
+.ghost-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.recent-menu {
+  position: relative;
+}
+
+.recent-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 260px;
+  max-width: min(420px, 70vw);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--bg-panel-edge);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-panel) 94%, black);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='light'] .recent-dropdown {
+  background: color-mix(in srgb, var(--bg-panel) 96%, white);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+}
+
+.recent-item {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.recent-item:hover,
+.recent-item:focus-visible {
+  background: var(--ghost-hover-bg);
+  outline: none;
+}
+
+.recent-item-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-item-path {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .primary-btn {
   appearance: none;
   border: none;
