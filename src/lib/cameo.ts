@@ -16,7 +16,8 @@ export const DEFAULT_CAMEO: CameoConfig = {
   enabled: false,
   x: 0.74,
   y: 0.7,
-  size: 0.22,
+  /** ~75% of the previous default (0.22 → 0.165). */
+  size: 0.165,
   mirror: true,
 }
 
