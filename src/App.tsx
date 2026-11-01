@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
+import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
 import { ThemeControl } from './components/ThemeControl'
 import { warmPptxEngine } from './lib/pptx-engine'
 import {
@@ -119,9 +120,23 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="titlebar">
-        <div className="titlebar-brand">
-          <span className="brand-mark">Present</span>
-          {deck && <span className="deck-name">{deck.fileName}</span>}
+        <div className="titlebar-leading">
+          {deck && (
+            <button
+              type="button"
+              className={`icon-btn filmstrip-toggle ${filmstripCollapsed ? '' : 'is-active'}`}
+              onClick={() => setFilmstripCollapsed((v) => !v)}
+              title={filmstripCollapsed ? 'Show slide previews (⌘\\)' : 'Hide slide previews (⌘\\)'}
+              aria-label={filmstripCollapsed ? 'Show slide previews' : 'Hide slide previews'}
+              aria-pressed={!filmstripCollapsed}
+            >
+              <SidebarLayoutIcon />
+            </button>
+          )}
+          <div className="titlebar-brand">
+            <span className="brand-mark">Present</span>
+            {deck && <span className="deck-name">{deck.fileName}</span>}
+          </div>
         </div>
         <div className="titlebar-actions">
           <ThemeControl value={themePreference} onChange={setThemePreference} />

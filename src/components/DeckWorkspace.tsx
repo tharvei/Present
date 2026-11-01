@@ -113,16 +113,16 @@ export function DeckWorkspace({
 
   return (
     <>
-      <Filmstrip
-        thumbnails={thumbnails}
-        currentIndex={currentIndex}
-        collapsed={filmstripCollapsed}
-        onSelect={(index) => {
-          setCurrentIndex(index)
-          void viewer.controller?.goToSlide(index)
-        }}
-        onToggle={onToggleFilmstrip}
-      />
+      {!filmstripCollapsed && (
+        <Filmstrip
+          thumbnails={thumbnails}
+          currentIndex={currentIndex}
+          onSelect={(index) => {
+            setCurrentIndex(index)
+            void viewer.controller?.goToSlide(index)
+          }}
+        />
+      )}
       <div className="stage" aria-label={`${fileName} — slide ${currentIndex + 1}`}>
         <div className="stage-frame stage-frame--oss" ref={stageRef}>
           <ReactPptxViewer
