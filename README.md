@@ -36,8 +36,10 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
 | High-visibility pointer | Titlebar **Pointer** toggle |
+| Laser pointer | Titlebar **Laser** — color/width in the ink bar or Settings |
+| Freehand draw | Titlebar **Draw** — color/width + **Clear** (session only) |
 | Cameo (camera PiP) | Titlebar **Cameo** toggle — drag to move; allow camera when prompted |
-| Theme | Titlebar hamburger (right) → Settings |
+| Theme / stage engine | Titlebar hamburger → Settings (Extend vs experimental Hi‑fi) |
 | Full screen (this display only) | `F` or View menu |
 
 ## Product principles
@@ -53,7 +55,9 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 - Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
 - **Cameo** — optional mirrored camera PiP on the stage (drag to reposition)
-- Theme System / Light / Dark in the right hamburger Settings menu
+- **Laser** / **Draw** — session ink overlay (color, width, clear)
+- Theme + experimental **Hi‑fi** stage engine in the hamburger Settings menu
+- Render-fidelity notes: [`docs/render-fidelity.md`](docs/render-fidelity.md)
 
 ## App icon
 
@@ -63,7 +67,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ## Stubbed / not yet
 
-- Laser pointer and on-slide drawing
+- LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
 - Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
 - Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
 

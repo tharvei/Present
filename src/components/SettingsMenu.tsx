@@ -1,10 +1,23 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { AnnotateControls } from './AnnotateControls'
 import { ThemeControl } from './ThemeControl'
+import type { AnnotateMode } from '@/lib/annotate'
 import type { ThemePreference } from '@/lib/theme'
+import type { StageEngine } from '@/lib/stage-engine'
 
 type Props = {
   theme: ThemePreference
   onThemeChange: (value: ThemePreference) => void
+  annotateMode: AnnotateMode
+  annotateColor: string
+  annotateWidth: number
+  canClearAnnotate: boolean
+  onAnnotateColorChange: (color: string) => void
+  onAnnotateWidthChange: (width: number) => void
+  onClearAnnotate: () => void
+  stageEngine: StageEngine
+  onStageEngineChange: (engine: StageEngine) => void
+  showAnnotateTools?: boolean
 }
 
 function HamburgerIcon({ size = 16 }: { size?: number }) {
@@ -24,8 +37,21 @@ function HamburgerIcon({ size = 16 }: { size?: number }) {
   )
 }
 
-/** Right-side hamburger: settings (theme) for now. */
-export function SettingsMenu({ theme, onThemeChange }: Props) {
+/** Right-side hamburger: theme, annotate ink, stage engine. */
+export function SettingsMenu({
+  theme,
+  onThemeChange,
+  annotateMode,
+  annotateColor,
+  annotateWidth,
+  canClearAnnotate,
+  onAnnotateColorChange,
+  onAnnotateWidthChange,
+  onClearAnnotate,
+  stageEngine,
+  onStageEngineChange,
+  showAnnotateTools = false,
+}: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -70,6 +96,48 @@ export function SettingsMenu({ theme, onThemeChange }: Props) {
               Theme
             </p>
             <ThemeControl value={theme} onChange={onThemeChange} />
+          </div>
+          {showAnnotateTools && (
+            <div className="settings-section" role="none">
+              <p className="settings-label">Ink (laser / draw)</p>
+              <AnnotateControls
+                mode={annotateMode}
+                color={annotateColor}
+                width={annotateWidth}
+                canClear={canClearAnnotate}
+                onColorChange={onAnnotateColorChange}
+                onWidthChange={onAnnotateWidthChange}
+                onClear={onClearAnnotate}
+              />
+            </div>
+          )}
+          <div className="settings-section" role="none">
+            <p className="settings-label" id={`${menuId}-engine`}>
+              Stage engine
+            </p>
+            <div className="theme-control" role="group" aria-labelledby={`${menuId}-engine`}>
+              <button
+                type="button"
+                className={`theme-chip ${stageEngine === 'extend' ? 'is-active' : ''}`}
+                aria-pressed={stageEngine === 'extend'}
+                onClick={() => onStageEngineChange('extend')}
+                title="Default @extend-ai/react-pptx"
+              >
+                Extend
+              </button>
+              <button
+                type="button"
+                className={`theme-chip ${stageEngine === 'hifi' ? 'is-active' : ''}`}
+                aria-pressed={stageEngine === 'hifi'}
+                onClick={() => onStageEngineChange('hifi')}
+                title="Experimental high-fidelity OSS (@aiden0z/pptx-renderer)"
+              >
+                Hi‑fi
+              </button>
+            </div>
+            <p className="settings-hint">
+              Hi‑fi is experimental — denser connectors may improve; filmstrip still uses Extend.
+            </p>
           </div>
         </div>
       )}

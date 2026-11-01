@@ -15,6 +15,7 @@
     "postinstall": "node ./scripts/ensure-electron-path.mjs"
   },
   "dependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
     "@extend-ai/react-pptx": "^0.2.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
@@ -43,7 +44,10 @@
     "mac": {
       "icon": "build/icon.icns",
       "category": "public.app-category.productivity",
-      "target": ["dmg", "zip"]
+      "target": [
+        "dmg",
+        "zip"
+      ]
     },
     "files": [
       "dist/**/*",

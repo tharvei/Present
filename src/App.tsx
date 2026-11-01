@@ -1,10 +1,18 @@
 import { useEffect, useEffectEvent, useState } from 'react'
+import { AnnotateControls } from './components/AnnotateControls'
 import { DeckWorkspace } from './components/DeckWorkspace'
 import { RecentMenu } from './components/RecentMenu'
 import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
+import {
+  DEFAULT_ANNOTATE_COLOR,
+  DEFAULT_ANNOTATE_WIDTH,
+  type AnnotateMode,
+  type AnnotateStroke,
+} from '@/lib/annotate'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
+import { readStageEngine, storeStageEngine, type StageEngine } from '@/lib/stage-engine'
 import {
   applyResolvedTheme,
   readStoredTheme,
@@ -28,12 +36,25 @@ export default function App() {
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [pointerEnabled, setPointerEnabled] = useState(false)
   const [cameoEnabled, setCameoEnabled] = useState(false)
+  const [annotateMode, setAnnotateMode] = useState<AnnotateMode>('off')
+  const [annotateColor, setAnnotateColor] = useState<string>(DEFAULT_ANNOTATE_COLOR)
+  const [annotateWidth, setAnnotateWidth] = useState<number>(DEFAULT_ANNOTATE_WIDTH)
+  const [annotateStrokes, setAnnotateStrokes] = useState<AnnotateStroke[]>([])
+  const [stageEngine, setStageEngine] = useState<StageEngine>(() => readStageEngine())
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+
+  useEffect(() => {
+    storeStageEngine(stageEngine)
+  }, [stageEngine])
+
+  function setAnnotateTool(next: AnnotateMode) {
+    setAnnotateMode((current) => (current === next ? 'off' : next))
+  }
 
   useEffect(() => {
     const apply = () => applyResolvedTheme(resolveTheme(themePreference))
@@ -85,6 +106,8 @@ export default function App() {
         fileName: fileNameFromPath(filePath),
         source,
       })
+      setAnnotateStrokes([])
+      setAnnotateMode('off')
       setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
     } catch (err) {
@@ -167,6 +190,39 @@ export default function App() {
           {deck && (
             <button
               type="button"
+              className={`ghost-btn ${annotateMode === 'laser' ? 'is-pressed' : ''}`}
+              onClick={() => setAnnotateTool('laser')}
+              aria-pressed={annotateMode === 'laser'}
+              title="Laser pointer on the stage"
+            >
+              Laser
+            </button>
+          )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${annotateMode === 'draw' ? 'is-pressed' : ''}`}
+              onClick={() => setAnnotateTool('draw')}
+              aria-pressed={annotateMode === 'draw'}
+              title="Freehand draw on the stage"
+            >
+              Draw
+            </button>
+          )}
+          {deck && annotateMode !== 'off' && (
+            <AnnotateControls
+              mode={annotateMode}
+              color={annotateColor}
+              width={annotateWidth}
+              canClear={annotateStrokes.length > 0}
+              onColorChange={setAnnotateColor}
+              onWidthChange={setAnnotateWidth}
+              onClear={() => setAnnotateStrokes([])}
+            />
+          )}
+          {deck && (
+            <button
+              type="button"
               className={`ghost-btn ${cameoEnabled ? 'is-pressed' : ''}`}
               onClick={() => setCameoEnabled((v) => !v)}
               aria-pressed={cameoEnabled}
@@ -194,7 +250,20 @@ export default function App() {
           >
             Full screen
           </button>
-          <SettingsMenu theme={themePreference} onThemeChange={setThemePreference} />
+          <SettingsMenu
+            theme={themePreference}
+            onThemeChange={setThemePreference}
+            annotateMode={annotateMode}
+            annotateColor={annotateColor}
+            annotateWidth={annotateWidth}
+            canClearAnnotate={annotateStrokes.length > 0}
+            onAnnotateColorChange={setAnnotateColor}
+            onAnnotateWidthChange={setAnnotateWidth}
+            onClearAnnotate={() => setAnnotateStrokes([])}
+            stageEngine={stageEngine}
+            onStageEngineChange={setStageEngine}
+            showAnnotateTools={Boolean(deck)}
+          />
         </div>
       </header>
 
@@ -213,6 +282,12 @@ export default function App() {
             filmstripCollapsed={filmstripCollapsed}
             pointerEnabled={pointerEnabled}
             cameoEnabled={cameoEnabled}
+            annotateMode={annotateMode}
+            annotateColor={annotateColor}
+            annotateWidth={annotateWidth}
+            annotateStrokes={annotateStrokes}
+            onAnnotateStrokesChange={setAnnotateStrokes}
+            stageEngine={stageEngine}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
               setCameoEnabled(false)

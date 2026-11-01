@@ -8,7 +8,8 @@ or bundled by dependencies. Prefer this file (and package `LICENSE` texts under
 
 | Package | License | Role |
 | --- | --- | --- |
-| [@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx) | MIT | PPTX/PPT parse + stage render + thumbnails (Wasm) |
+| [@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx) | MIT | Default PPTX/PPT parse + stage render + filmstrip thumbnails (Wasm) |
+| [@aiden0z/pptx-renderer](https://github.com/aiden0z/pptx-renderer) | Apache-2.0 | Optional experimental high-fidelity stage engine (connectors/paths) |
 | [react](https://github.com/facebook/react) | MIT | UI |
 | [react-dom](https://github.com/facebook/react) | MIT | UI |
 

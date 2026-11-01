@@ -47,11 +47,24 @@ function resolveAppIconPath(): string | undefined {
 
 function applyDockIcon() {
   if (process.platform !== 'darwin' || !app.dock) return
-  const iconPath = resolveAppIconPath()
-  if (!iconPath) return
-  const image = nativeImage.createFromPath(iconPath)
-  if (image.isEmpty()) return
-  app.dock.setIcon(image)
+  const names = ['icon.png', 'icon.icns']
+  const dirs = [
+    process.resourcesPath,
+    path.join(__dirname, '../build'),
+    path.join(__dirname, '../resources'),
+  ]
+  for (const dir of dirs) {
+    if (!dir) continue
+    for (const name of names) {
+      const candidate = path.join(dir, name)
+      if (!existsSync(candidate)) continue
+      const image = nativeImage.createFromPath(candidate)
+      if (!image.isEmpty()) {
+        app.dock.setIcon(image)
+        return
+      }
+    }
+  }
 }
 
 function sendOpen(filePath: string) {
