@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import {
   ReactPptxViewer,
   usePptxViewer,
@@ -23,8 +23,9 @@ type Props = {
   annotateMode: AnnotateMode
   annotateColor: string
   annotateWidth: number
-  annotateStrokes: AnnotateStroke[]
-  onAnnotateStrokesChange: (strokes: AnnotateStroke[]) => void
+  /** Cleared by titlebar/Settings Clear — removes draw ink on the current slide only. */
+  annotateClearRef: MutableRefObject<() => void>
+  onAnnotateCanClearChange: (canClear: boolean) => void
   /** Concrete engine after Auto resolution — sticky for this deck. */
   resolvedStageEngine: ResolvedStageEngine
   onToggleFilmstrip: () => void
@@ -42,8 +43,8 @@ export function DeckWorkspace({
   annotateMode,
   annotateColor,
   annotateWidth,
-  annotateStrokes,
-  onAnnotateStrokesChange,
+  annotateClearRef,
+  onAnnotateCanClearChange,
   resolvedStageEngine,
   onToggleFilmstrip,
   onCameoDenied,
@@ -54,9 +55,29 @@ export function DeckWorkspace({
   const stageRef = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
+  /** Draw ink keyed by slide index; laser stays ephemeral in StageAnnotate. */
+  const [inkBySlide, setInkBySlide] = useState<Record<number, AnnotateStroke[]>>({})
   const useHiFi = resolvedStageEngine === 'hifi'
   // Pointer glow cursor stays available unless draw/laser are capturing the stage.
   const pointerActive = pointerEnabled && annotateMode === 'off'
+  const annotateStrokes = inkBySlide[currentIndex] ?? []
+
+  annotateClearRef.current = () => {
+    setInkBySlide((prev) => {
+      if (!(currentIndex in prev)) return prev
+      const next = { ...prev }
+      delete next[currentIndex]
+      return next
+    })
+  }
+
+  useEffect(() => {
+    onAnnotateCanClearChange(annotateStrokes.length > 0)
+  }, [annotateStrokes.length, onAnnotateCanClearChange])
+
+  useEffect(() => {
+    return () => onAnnotateCanClearChange(false)
+  }, [onAnnotateCanClearChange])
 
   const visibleWindow = useMemo(() => {
     const start = Math.max(0, currentIndex - 4)
@@ -216,8 +237,19 @@ export function DeckWorkspace({
             mode={annotateMode}
             color={annotateColor}
             width={annotateWidth}
+            slideIndex={currentIndex}
             strokes={annotateStrokes}
-            onStrokesChange={onAnnotateStrokesChange}
+            onStrokesChange={(strokes) => {
+              setInkBySlide((prev) => {
+                if (strokes.length === 0) {
+                  if (!(currentIndex in prev)) return prev
+                  const next = { ...prev }
+                  delete next[currentIndex]
+                  return next
+                }
+                return { ...prev, [currentIndex]: strokes }
+              })
+            }}
           />
           <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
         </div>

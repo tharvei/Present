@@ -15,7 +15,7 @@ type Props = {
   onClear: () => void
 }
 
-/** Color / width / clear for laser + draw (session ink). */
+/** Color / width / clear for laser + draw (Clear = current slide draw ink only). */
 export function AnnotateControls({
   mode,
   color,
@@ -62,7 +62,7 @@ export function AnnotateControls({
         className="ghost-btn"
         disabled={disabled || !canClear}
         onClick={onClear}
-        title="Clear drawings on this stage"
+        title="Clear drawings on this slide"
       >
         Clear
       </button>

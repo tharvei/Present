@@ -1,4 +1,8 @@
-/** Session-only stage annotation (laser + freehand). Not persisted across restarts. */
+/**
+ * Session-only stage annotation (laser + freehand). Not persisted across restarts.
+ * Draw ink is stored per slide index; laser trails are ephemeral (not stored).
+ * Clear removes drawings on the current slide only.
+ */
 
 export type AnnotateMode = 'off' | 'laser' | 'draw'
 

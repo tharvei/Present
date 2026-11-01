@@ -11,9 +11,12 @@
 ## Laser / drawing (shipped baseline)
 
 - Titlebar **Laser** / **Draw** + ink controls (color / width / Clear)
-- Overlay canvas: `src/components/StageAnnotate.tsx` (session-only strokes)
+- Overlay canvas: `src/components/StageAnnotate.tsx`
+- Draw ink is keyed by slide index for the open deck (session-only; not saved to disk)
+- **Clear** removes drawings on the **current slide** only
+- Laser trails stay ephemeral (fade out; not stored across slides)
 - Coexists with Pointer (Pointer glow pauses while Laser/Draw capture) and Cameo
-- Later: per-slide stroke buckets, undo, remote laser for call sharing
+- Later: undo, remote laser for call sharing
 
 ## Render fidelity
 

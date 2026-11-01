@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AnnotateControls } from './components/AnnotateControls'
 import { DeckWorkspace } from './components/DeckWorkspace'
 import { RecentMenu } from './components/RecentMenu'
@@ -8,7 +8,6 @@ import {
   DEFAULT_ANNOTATE_COLOR,
   DEFAULT_ANNOTATE_WIDTH,
   type AnnotateMode,
-  type AnnotateStroke,
 } from '@/lib/annotate'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
@@ -49,7 +48,8 @@ export default function App() {
   const [annotateMode, setAnnotateMode] = useState<AnnotateMode>('off')
   const [annotateColor, setAnnotateColor] = useState<string>(DEFAULT_ANNOTATE_COLOR)
   const [annotateWidth, setAnnotateWidth] = useState<number>(DEFAULT_ANNOTATE_WIDTH)
-  const [annotateStrokes, setAnnotateStrokes] = useState<AnnotateStroke[]>([])
+  const [canClearAnnotate, setCanClearAnnotate] = useState(false)
+  const clearAnnotateRef = useRef<() => void>(() => {})
   const [stageEnginePreference, setStageEnginePreference] = useState<StageEnginePreference>(() =>
     readStageEnginePreference(),
   )
@@ -160,7 +160,7 @@ export default function App() {
         fileName: fileNameFromPath(filePath),
         source,
       })
-      setAnnotateStrokes([])
+      setCanClearAnnotate(false)
       setAnnotateMode('off')
       setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
@@ -268,10 +268,10 @@ export default function App() {
               mode={annotateMode}
               color={annotateColor}
               width={annotateWidth}
-              canClear={annotateStrokes.length > 0}
+              canClear={canClearAnnotate}
               onColorChange={setAnnotateColor}
               onWidthChange={setAnnotateWidth}
-              onClear={() => setAnnotateStrokes([])}
+              onClear={() => clearAnnotateRef.current()}
             />
           )}
           {deck && (
@@ -310,10 +310,10 @@ export default function App() {
             annotateMode={annotateMode}
             annotateColor={annotateColor}
             annotateWidth={annotateWidth}
-            canClearAnnotate={annotateStrokes.length > 0}
+            canClearAnnotate={canClearAnnotate}
             onAnnotateColorChange={setAnnotateColor}
             onAnnotateWidthChange={setAnnotateWidth}
-            onClearAnnotate={() => setAnnotateStrokes([])}
+            onClearAnnotate={() => clearAnnotateRef.current()}
             stageEnginePreference={stageEnginePreference}
             onStageEnginePreferenceChange={setStageEnginePreference}
             resolvedStageEngine={resolvedStageEngine}
@@ -341,8 +341,8 @@ export default function App() {
             annotateMode={annotateMode}
             annotateColor={annotateColor}
             annotateWidth={annotateWidth}
-            annotateStrokes={annotateStrokes}
-            onAnnotateStrokesChange={setAnnotateStrokes}
+            annotateClearRef={clearAnnotateRef}
+            onAnnotateCanClearChange={setCanClearAnnotate}
             resolvedStageEngine={resolvedStageEngine}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
