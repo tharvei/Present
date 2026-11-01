@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -22,9 +23,12 @@ import {
 } from '../src/lib/google-slides'
 import {
   clearGoogleTokens,
+  ensureGoogleClientConfigTemplate,
   ensureGoogleSignIn,
   exportDrivePptx,
   getGoogleAuthStatus,
+  googleConfigPath,
+  revealGoogleConfigFolder,
 } from './google-oauth'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -401,6 +405,19 @@ ipcMain.handle('present:google-sign-out', async () => {
   await clearGoogleTokens()
   return getGoogleAuthStatus()
 })
+
+ipcMain.handle('present:google-copy-config-path', () => {
+  const p = googleConfigPath()
+  clipboard.writeText(p)
+  return p
+})
+
+ipcMain.handle('present:google-reveal-config', async () => {
+  await ensureGoogleClientConfigTemplate()
+  return revealGoogleConfigFolder()
+})
+
+ipcMain.handle('present:google-write-client-template', async () => ensureGoogleClientConfigTemplate())
 
 ipcMain.handle('present:toggle-fullscreen', () => {
   if (!mainWindow) return false

@@ -421,6 +421,24 @@ export default function App() {
             onGoogleSignOut={() => {
               void onGoogleSignOut()
             }}
+            onGoogleCopyConfigPath={() => {
+              void window.present?.googleCopyConfigPath?.().catch((err) => {
+                setError(err instanceof Error ? err.message : 'Could not copy path.')
+              })
+            }}
+            onGoogleRevealConfig={() => {
+              void (async () => {
+                try {
+                  await window.present?.googleRevealConfig?.()
+                  await refreshGoogleAuth()
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Could not open config folder.')
+                }
+              })()
+            }}
+            onGoogleRecheck={() => {
+              void refreshGoogleAuth()
+            }}
           />
         </div>
       </header>

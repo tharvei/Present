@@ -25,6 +25,9 @@ type Props = {
   googleAuthBusy?: boolean
   onGoogleSignIn: () => void
   onGoogleSignOut: () => void
+  onGoogleCopyConfigPath?: () => void
+  onGoogleRevealConfig?: () => void
+  onGoogleRecheck?: () => void
 }
 
 function HamburgerIcon({ size = 16 }: { size?: number }) {
@@ -64,6 +67,9 @@ export function SettingsMenu({
   googleAuthBusy = false,
   onGoogleSignIn,
   onGoogleSignOut,
+  onGoogleCopyConfigPath,
+  onGoogleRevealConfig,
+  onGoogleRecheck,
 }: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -126,13 +132,41 @@ export function SettingsMenu({
           )}
           <div className="settings-section" role="none">
             <p className="settings-label">Google account</p>
-            <p className="settings-hint">
-              {googleAuth?.signedIn
-                ? `Signed in${googleAuth.email ? ` as ${googleAuth.email}` : ''} — private Slides open via Drive export.`
-                : googleAuth?.configured
-                  ? 'Sign in to open private Slides decks without changing Share settings.'
-                  : 'OAuth client not configured yet (docs/google-slides.md).'}
-            </p>
+            {googleAuth?.signedIn ? (
+              <p className="settings-hint">
+                Signed in{googleAuth.email ? ` as ${googleAuth.email}` : ''} — private Slides open via
+                Drive export.
+              </p>
+            ) : googleAuth?.configured ? (
+              <p className="settings-hint">
+                OAuth client found. Sign in to open private Slides without changing Share settings.
+              </p>
+            ) : (
+              <div className="settings-setup">
+                <p className="settings-hint settings-hint--warn">
+                  Sign in needs a Desktop OAuth client first (missing{' '}
+                  <code className="settings-code">google-oauth-client.json</code>).
+                </p>
+                <ol className="settings-steps">
+                  <li>Google Cloud → enable <strong>Drive API</strong></li>
+                  <li>
+                    Create OAuth client type <strong>Desktop app</strong>; scope{' '}
+                    <code className="settings-code">drive.readonly</code>
+                  </li>
+                  <li>
+                    Put <code className="settings-code">clientId</code> +{' '}
+                    <code className="settings-code">clientSecret</code> in the JSON below (never paste
+                    secrets into chat)
+                  </li>
+                </ol>
+                {googleAuth?.configPath && (
+                  <p className="settings-hint">
+                    File: <code className="settings-code">{googleAuth.configPath}</code>
+                  </p>
+                )}
+                <p className="settings-hint">Details: docs/google-slides.md</p>
+              </div>
+            )}
             <div className="theme-control" role="group" aria-label="Google account">
               {googleAuth?.signedIn ? (
                 <button
@@ -143,23 +177,48 @@ export function SettingsMenu({
                 >
                   Sign out
                 </button>
-              ) : (
+              ) : googleAuth?.configured ? (
                 <button
                   type="button"
                   className="theme-chip is-active"
-                  disabled={googleAuthBusy || !googleAuth?.configured}
+                  disabled={googleAuthBusy}
                   onClick={onGoogleSignIn}
-                  title={googleAuth?.hint ?? 'Sign in with Google'}
+                  title="Sign in with Google"
                 >
                   {googleAuthBusy ? 'Signing in…' : 'Sign in with Google'}
                 </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="theme-chip is-active"
+                    disabled={googleAuthBusy}
+                    onClick={onGoogleRevealConfig}
+                    title="Create a template JSON (if missing) and open the folder in Finder"
+                  >
+                    Open config folder
+                  </button>
+                  <button
+                    type="button"
+                    className="theme-chip"
+                    disabled={googleAuthBusy}
+                    onClick={onGoogleCopyConfigPath}
+                    title="Copy the google-oauth-client.json path"
+                  >
+                    Copy path
+                  </button>
+                  <button
+                    type="button"
+                    className="theme-chip"
+                    disabled={googleAuthBusy}
+                    onClick={onGoogleRecheck}
+                    title="Re-read google-oauth-client.json after you save clientId/secret"
+                  >
+                    Recheck
+                  </button>
+                </>
               )}
             </div>
-            {!googleAuth?.configured && googleAuth?.configPath && (
-              <p className="settings-hint">
-                Place client JSON at <code className="settings-code">{googleAuth.configPath}</code>
-              </p>
-            )}
           </div>
           <div className="settings-section" role="none">
             <p className="settings-label" id={`${menuId}-engine`}>

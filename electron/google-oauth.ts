@@ -71,6 +71,36 @@ export async function getGoogleAuthStatus(): Promise<GoogleAuthStatus> {
   }
 }
 
+/** Ensure userData exists; optionally write a placeholder client JSON (never overwrites). */
+export async function ensureGoogleClientConfigTemplate(): Promise<{
+  configPath: string
+  created: boolean
+}> {
+  const file = clientConfigPath()
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  if (existsSync(file)) {
+    return { configPath: file, created: false }
+  }
+  const stub = {
+    clientId: 'YOUR_CLIENT_ID.apps.googleusercontent.com',
+    clientSecret: 'YOUR_CLIENT_SECRET',
+  }
+  await fs.writeFile(file, `${JSON.stringify(stub, null, 2)}\n`, 'utf8')
+  return { configPath: file, created: true }
+}
+
+export async function revealGoogleConfigFolder(): Promise<string> {
+  const dir = path.dirname(clientConfigPath())
+  await fs.mkdir(dir, { recursive: true })
+  const err = await shell.openPath(dir)
+  if (err) throw new Error(err)
+  return dir
+}
+
+export function googleConfigPath(): string {
+  return clientConfigPath()
+}
+
 async function loadClientConfig(): Promise<ClientConfig | null> {
   const envId = process.env.PRESENT_GOOGLE_CLIENT_ID?.trim()
   const envSecret = process.env.PRESENT_GOOGLE_CLIENT_SECRET?.trim()

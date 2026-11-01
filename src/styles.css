@@ -637,6 +637,27 @@ button {
   word-break: break-all;
 }
 
+.settings-setup {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-hint--warn {
+  color: color-mix(in srgb, var(--accent-hot) 75%, var(--ink-muted));
+}
+
+.settings-steps {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.settings-steps li + li {
+  margin-top: 4px;
+}
+
 .settings-dropdown .theme-control {
   width: 100%;
   justify-content: stretch;
