@@ -32,7 +32,8 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
-| Open Google Slides URL | Titlebar **Slides** / `⌘⇧O` / `Ctrl+Shift+O` (public or anyone-with-link → PPTX export) |
+| Open Google Slides URL | Titlebar **Slides** / `⌘⇧O` / `Ctrl+Shift+O` (public export or Google OAuth for private) |
+| Sign in with Google | Settings hamburger / Account menu (private Slides; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
@@ -52,7 +53,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## What’s working (v0.2)
 
 - Open `.pptx` from File → Open or the empty-state CTA
-- Open **Google Slides** via Share URL → PPTX export (same presenter UX); see [`docs/google-slides.md`](docs/google-slides.md)
+- Open **Google Slides** via Share URL → PPTX export, with optional Google OAuth for private decks; see [`docs/google-slides.md`](docs/google-slides.md)
 - High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
 - Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
@@ -70,7 +71,6 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## Stubbed / not yet
 
 - LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
-- Google Slides **OAuth** for private decks (public/anyone-with-link export works today; see [`docs/google-slides.md`](docs/google-slides.md))
 - Apple Keynote as a first-class target (legacy `.ppt` may already open via the OSS engine)
 - Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
 
@@ -78,4 +78,4 @@ See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
 
 ## License
 
-MIT — Present code. Third-party licenses: [`NOTICE.md`](NOTICE.md).
+MIT — Copyright © 2026 Trygve Harvei ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE.md`](NOTICE.md).

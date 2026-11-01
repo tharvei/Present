@@ -122,4 +122,4 @@ export function isPptxZip(bytes: Uint8Array): boolean {
 
 /** Shared copy when Google refuses anonymous export (restricted / not shared). */
 export const GOOGLE_SLIDES_SHARE_HINT =
-  'This deck is not shared for anonymous download. In Google Slides → Share → General access → “Anyone with the link” (Viewer), then try again — or File → Download → Microsoft PowerPoint (.pptx) and Open the file. OAuth for private decks is not wired yet (docs/google-slides.md).'
+  'This deck is not shared for anonymous download. Sign in with Google (Settings), set Share → “Anyone with the link” (Viewer), or File → Download → Microsoft PowerPoint (.pptx) and Open the file. See docs/google-slides.md.'

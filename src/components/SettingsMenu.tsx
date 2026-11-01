@@ -4,6 +4,7 @@ import { ThemeControl } from './ThemeControl'
 import type { AnnotateMode } from '@/lib/annotate'
 import type { ThemePreference } from '@/lib/theme'
 import type { ResolvedStageEngine, StageEnginePreference } from '@/lib/stage-engine'
+import type { GoogleAuthStatus } from '../../electron/preload'
 
 type Props = {
   theme: ThemePreference
@@ -20,6 +21,10 @@ type Props = {
   resolvedStageEngine: ResolvedStageEngine
   autoReason?: string | null
   showAnnotateTools?: boolean
+  googleAuth: GoogleAuthStatus | null
+  googleAuthBusy?: boolean
+  onGoogleSignIn: () => void
+  onGoogleSignOut: () => void
 }
 
 function HamburgerIcon({ size = 16 }: { size?: number }) {
@@ -55,6 +60,10 @@ export function SettingsMenu({
   resolvedStageEngine,
   autoReason = null,
   showAnnotateTools = false,
+  googleAuth,
+  googleAuthBusy = false,
+  onGoogleSignIn,
+  onGoogleSignOut,
 }: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -115,6 +124,43 @@ export function SettingsMenu({
               />
             </div>
           )}
+          <div className="settings-section" role="none">
+            <p className="settings-label">Google account</p>
+            <p className="settings-hint">
+              {googleAuth?.signedIn
+                ? `Signed in${googleAuth.email ? ` as ${googleAuth.email}` : ''} — private Slides open via Drive export.`
+                : googleAuth?.configured
+                  ? 'Sign in to open private Slides decks without changing Share settings.'
+                  : 'OAuth client not configured yet (docs/google-slides.md).'}
+            </p>
+            <div className="theme-control" role="group" aria-label="Google account">
+              {googleAuth?.signedIn ? (
+                <button
+                  type="button"
+                  className="theme-chip"
+                  disabled={googleAuthBusy}
+                  onClick={onGoogleSignOut}
+                >
+                  Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="theme-chip is-active"
+                  disabled={googleAuthBusy || !googleAuth?.configured}
+                  onClick={onGoogleSignIn}
+                  title={googleAuth?.hint ?? 'Sign in with Google'}
+                >
+                  {googleAuthBusy ? 'Signing in…' : 'Sign in with Google'}
+                </button>
+              )}
+            </div>
+            {!googleAuth?.configured && googleAuth?.configPath && (
+              <p className="settings-hint">
+                Place client JSON at <code className="settings-code">{googleAuth.configPath}</code>
+              </p>
+            )}
+          </div>
           <div className="settings-section" role="none">
             <p className="settings-label" id={`${menuId}-engine`}>
               Stage engine

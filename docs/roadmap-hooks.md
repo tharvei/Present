@@ -28,9 +28,10 @@
 
 ## Google Slides (shipped baseline)
 
-- Share URL → Google PPTX export in Electron main (`present:fetch-google-slides`)
+- Share URL → anonymous PPTX export, then OAuth Drive `files.export` for private decks
+- Desktop OAuth + PKCE loopback; tokens in Electron `safeStorage` (`electron/google-oauth.ts`)
 - Same presenter chrome after load (filmstrip / Pointer / Cameo / Laser / Draw)
-- Docs: [`docs/google-slides.md`](./google-slides.md) (public export vs future OAuth)
+- Docs: [`docs/google-slides.md`](./google-slides.md)
 
 ## Other formats (later)
 

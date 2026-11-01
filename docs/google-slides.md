@@ -1,45 +1,94 @@
 # Google Slides
 
-Present opens Google Slides by downloading Google’s **PPTX export** and feeding it to the existing stage engines (`@extend-ai/react-pptx` / Hi‑fi). Filmstrip, Pointer, Cameo, Laser, and Draw behave the same as for a local `.pptx`.
+Present opens Google Slides by downloading a **PPTX** and feeding it to the existing stage engines (`@extend-ai/react-pptx` / Hi‑fi). Filmstrip, Pointer, Cameo, Laser, and Draw behave the same as for a local `.pptx`.
 
 ## How to open a Slides deck
 
-1. In Google Slides, click **Share** → set **Anyone with the link** to **Viewer** (or make the file public).
-2. Copy the link (`https://docs.google.com/presentation/d/FILE_ID/…`).
-3. In Present:
+1. Copy a Slides or Drive link (`https://docs.google.com/presentation/d/FILE_ID/…` or `https://drive.google.com/file/d/FILE_ID/…`).
+2. In Present:
    - Titlebar **Slides**, or
    - Empty state **Open Google Slides URL**, or
    - File → **Open Google Slides URL…** (`⌘⇧O` / `Ctrl+Shift+O`)
-4. Paste the URL and **Open**. Present fetches  
-   `https://docs.google.com/presentation/d/FILE_ID/export/pptx`  
-   and loads the bytes like a normal deck.
+3. Paste the URL and **Open**.
 
-Published `/presentation/d/e/…` links are **not** exportable — use the Share link with a normal `/d/FILE_ID/` id.
+**Public / anyone-with-link:** Present fetches  
+`https://docs.google.com/presentation/d/FILE_ID/export/pptx` (with fallbacks).
+
+**Private decks:** Present signs in with Google (OAuth) and uses Drive  
+`files.export` → PPTX with your access token.
+
+Published `/presentation/d/e/…` links are **not** exportable — use the normal `/d/FILE_ID/` Share link.
 
 ## Fidelity
 
-Export uses the same Microsoft PowerPoint pipeline as **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides. Layout quirks match that export (animations, some fonts, and Google-only objects may differ). Once exported, Auto / Extend / Hi‑fi engines apply unchanged.
+Export matches **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides. Layout quirks match that export. Once exported, Auto / Extend / Hi‑fi engines apply unchanged.
 
-## Private decks (no OAuth yet)
+## Configure Google OAuth (Trygve / local)
 
-If Google returns a login page or HTTP 401/403/404 on export:
+No client secrets are committed. You create a Desktop OAuth client in your Google Cloud project.
 
-1. **Preferred today:** In Google Slides use **File → Download → Microsoft PowerPoint (.pptx)**, then Present → **Open** the file.
-2. Or temporarily share **Anyone with the link** (Viewer), open in Present, then revoke sharing.
+### 1. Google Cloud Console
 
-`?usp=sharing` on an edit link does **not** mean the deck is public — General access must be **Anyone with the link**. Restricted decks fail anonymous PPTX export even when you can open them while signed in.
+1. Open [Google Cloud Console](https://console.cloud.google.com/) → select or create a project (e.g. `Present`).
+2. **APIs & Services → Library** → enable **Google Drive API**.
+3. **APIs & Services → OAuth consent screen**
+   - User type: **External** (or Internal for Workspace-only).
+   - App name: `Present`
+   - Add your Google account as a **Test user** while the app is in Testing.
+   - Scopes: add `https://www.googleapis.com/auth/drive.readonly` (or add it when creating the client).
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**
+   - Application type: **Desktop app**
+   - Name: `Present desktop`
+   - Create → copy **Client ID** and **Client secret**
 
-### Future OAuth path (not implemented)
+Desktop clients allow loopback redirects (`http://127.0.0.1:<port>/oauth2callback`) used by Present’s PKCE flow.
 
-For private Drive files without changing share settings:
+### 2. Give Present the client
 
-1. Register a Google Cloud OAuth client (Desktop) with scopes  
-   `https://www.googleapis.com/auth/drive.readonly`  
-   (or `drive.file` if the user picks via Google Picker).
-2. Electron main: OAuth loopback / PKCE → access token.
-3. Call Drive  
-   `GET https://www.googleapis.com/drive/v3/files/{fileId}/export?mimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation`  
-   with `Authorization: Bearer …`.
-4. Pass the PPTX bytes into the same deck loader used for the public export path.
+**Option A — config file (recommended)**
 
-Until that lands, Present does **not** store Google credentials.
+Write JSON to the path shown in Present → Settings → Google account (also printed if sign-in fails). Typical macOS path:
+
+`~/Library/Application Support/present/google-oauth-client.json`
+
+```json
+{
+  "clientId": "YOUR_CLIENT_ID.apps.googleusercontent.com",
+  "clientSecret": "YOUR_CLIENT_SECRET"
+}
+```
+
+**Option B — environment variables**
+
+```bash
+export PRESENT_GOOGLE_CLIENT_ID="YOUR_CLIENT_ID.apps.googleusercontent.com"
+export PRESENT_GOOGLE_CLIENT_SECRET="YOUR_CLIENT_SECRET"
+npm run dev
+```
+
+See [`.env.example`](../.env.example).
+
+### 3. Sign in
+
+1. Present → **Settings** (hamburger) → **Sign in with Google**, or menu **Account → Sign in with Google…**
+2. Browser opens → choose the Google account that owns/can open the deck → Allow.
+3. Return to Present. Open a private Slides URL via **Slides**.
+
+Tokens are stored encrypted with Electron **safeStorage** (macOS Keychain-backed) under the app userData folder. Use **Sign out** to delete them.
+
+### 4. Verify with a private deck
+
+After OAuth is configured and you are signed in:
+
+```text
+https://docs.google.com/presentation/d/1anA5y5o2daswP_4sbr4-7mCProqs2urVj_MmC3cBimU/edit?usp=sharing
+```
+
+Anonymous export returns 401 for this restricted file; signed-in Drive export should succeed for an account with access.
+
+## Without OAuth
+
+1. **File → Download → Microsoft PowerPoint (.pptx)** in Google Slides, then Present → **Open**, or
+2. Share → General access → **Anyone with the link** (Viewer), then open the URL in Present.
+
+`?usp=sharing` alone does **not** mean the deck is public.

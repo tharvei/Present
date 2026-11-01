@@ -625,6 +625,18 @@ button {
   color: var(--ink);
 }
 
+.settings-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.settings-code {
+  font-size: 0.68rem;
+  word-break: break-all;
+}
+
 .settings-dropdown .theme-control {
   width: 100%;
   justify-content: stretch;
@@ -633,13 +645,6 @@ button {
 .settings-dropdown .theme-chip {
   flex: 1 1 0;
   text-align: center;
-}
-
-.settings-hint {
-  margin: 0;
-  font-size: 0.7rem;
-  line-height: 1.35;
-  color: var(--ink-muted);
 }
 
 .annotate-controls {
@@ -853,6 +858,19 @@ button {
   color: color-mix(in srgb, var(--ink-muted) 80%, transparent);
   font-size: 0.78rem;
   letter-spacing: 0.02em;
+}
+
+.empty-credit {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  z-index: 1;
+  margin: 0;
+  color: color-mix(in srgb, var(--ink-muted) 72%, transparent);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  animation: fade-up 600ms var(--ease) 120ms both;
 }
 
 .modal-backdrop {
