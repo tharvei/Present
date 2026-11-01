@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
 import { RecentMenu } from './components/RecentMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
@@ -94,18 +94,23 @@ export default function App() {
     }
   }
 
+  // Keep IPC / menu opens on the latest loadPath (avoids stale closures after HMR).
+  const onFileOpened = useEffectEvent((filePath: string) => {
+    void loadPath(filePath)
+  })
+
   useEffect(() => {
     if (!window.present) return
 
     const offFile = window.present.onFileOpened((filePath) => {
-      void loadPath(filePath)
+      onFileOpened(filePath)
     })
     const offStrip = window.present.onToggleFilmstrip(() => {
       setFilmstripCollapsed((v) => !v)
     })
 
     void window.present.ready().then((queued) => {
-      if (queued) void loadPath(queued)
+      if (queued) onFileOpened(queued)
     })
 
     return () => {
@@ -119,7 +124,10 @@ export default function App() {
       setError('Present bridge unavailable.')
       return
     }
-    await window.present.openDialog()
+    // Prefer the dialog return value so Open always uses this render's loadPath
+    // (and still updates Recent). Main no longer broadcasts for this invoke.
+    const filePath = await window.present.openDialog()
+    if (filePath) await loadPath(filePath)
   }
 
   return (

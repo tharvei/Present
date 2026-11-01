@@ -94,7 +94,9 @@ function buildMenu() {
           label: 'Open…',
           accelerator: 'CmdOrCtrl+O',
           click: () => {
-            void openPresentationDialog()
+            void openPresentationDialog().then((filePath) => {
+              if (filePath) sendOpen(filePath)
+            })
           },
         },
         { type: 'separator' },
@@ -149,9 +151,9 @@ async function openPresentationDialog(): Promise<string | null> {
     defaultPath: path.join(__dirname, '../samples'),
   })
   if (result.canceled || result.filePaths.length === 0) return null
-  const filePath = result.filePaths[0]
-  sendOpen(filePath)
-  return filePath
+  // Return the path only — the titlebar Open handler loads it from the invoke
+  // result. Menu / ⌘O callers broadcast via sendOpen after this resolves.
+  return result.filePaths[0]
 }
 
 app.whenReady().then(() => {
