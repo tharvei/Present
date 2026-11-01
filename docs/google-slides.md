@@ -6,10 +6,10 @@ Present opens Google Slides by downloading a **PPTX** and feeding it to the exis
 
 1. Copy a Slides or Drive link (`https://docs.google.com/presentation/d/FILE_ID/…` or `https://drive.google.com/file/d/FILE_ID/…`).
 2. In Present:
-   - Titlebar **Slides**, or
-   - Empty state **Open Google Slides URL**, or
-   - File → **Open Google Slides URL…** (`⌘⇧O` / `Ctrl+Shift+O`)
-3. Paste the URL and **Open**.
+   - Titlebar **Link**, or
+   - Empty state **Open Link**, or
+   - File → **Open Link…** (`⌘⇧O` / `Ctrl+Shift+O`)
+3. Paste the Google Slides / Drive URL and **Open**.
 
 **Public / anyone-with-link:** Present fetches  
 `https://docs.google.com/presentation/d/FILE_ID/export/pptx` (with fallbacks).
@@ -81,7 +81,7 @@ See [`.env.example`](../.env.example).
 
 1. Present → **Settings** (hamburger) → **Sign in with Google**, or menu **Account → Sign in with Google…**
 2. Browser opens → choose the Google account that owns/can open the deck → Allow.
-3. Return to Present. Open a private Slides URL via **Slides**.
+3. Return to Present. Open a private Slides URL via **Link**.
 
 Tokens are stored encrypted with Electron **safeStorage** (macOS Keychain-backed) as `google-oauth-tokens.bin` next to the client JSON. Use **Sign out** to delete them.
 

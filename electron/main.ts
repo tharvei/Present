@@ -184,7 +184,7 @@ function buildMenu() {
           },
         },
         {
-          label: 'Open Google Slides URL…',
+          label: 'Open Link…',
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => {
             mainWindow?.webContents.send('present:open-google-slides')
@@ -194,7 +194,7 @@ function buildMenu() {
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
     },
-    // Required for Cmd/Ctrl+C/V/X/A in renderer inputs (e.g. Slides URL dialog).
+    // Required for Cmd/Ctrl+C/V/X/A in renderer inputs (e.g. Link / Google Slides URL dialog).
     {
       label: 'Edit',
       submenu: [
