@@ -397,8 +397,11 @@ button {
 
 /* Single selection chrome: gold frame only (no browser blue focus ring). */
 .filmstrip-item:focus-visible .filmstrip-thumb {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  border-width: 2px;
+  border-color: var(--accent-hot);
+  box-shadow:
+    0 0 0 1px var(--accent-hot),
+    0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .filmstrip-index {
@@ -414,7 +417,7 @@ button {
   overflow: hidden;
   border: 1px solid var(--thumb-border);
   background: #111;
-  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 180ms var(--ease);
+  transition: border-color 160ms var(--ease), border-width 160ms var(--ease), box-shadow 160ms var(--ease), transform 180ms var(--ease);
 }
 
 .filmstrip-item:hover .filmstrip-thumb {
@@ -423,8 +426,11 @@ button {
 }
 
 .filmstrip-item.is-active .filmstrip-thumb {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  border-width: 2px;
+  border-color: var(--accent-hot);
+  box-shadow:
+    0 0 0 1px var(--accent-hot),
+    0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 .filmstrip-item.is-active .filmstrip-index {
