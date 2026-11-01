@@ -4,12 +4,15 @@
 
 Open a `.pptx` or a **Google Slides** Share link (exported as PPTX), fill the window with the current slide, and jump anywhere via a collapsible side filmstrip of slide previews. The stage **stays on the current window and display** (no surprise screen swaps), so Teams/Zoom share targets stay predictable.
 
+Empty / opening screen: Present app icon above the brand, MIT credit bottom-left (**By Trygve Harvei, 2026 MIT License**).
+
 ## Stack
 
 - **Electron** + **Vite** + **React** + **TypeScript**
-- Slide engine: **[@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx)** (MIT) — Wasm parser, DOM/SVG stage render, detached filmstrip thumbnails
+- Default stage: **[@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx)** (MIT) — Wasm parser, DOM/SVG stage, filmstrip thumbnails
+- Hi‑fi stage: **[@aiden0z/pptx-renderer](https://github.com/aiden0z/pptx-renderer)** (Apache-2.0) — stronger DrawingML connectors on dense decks
 
-Well-maintained MIT/ISC open-source components are preferred over reinventing PPTX rendering. See [`NOTICE.md`](NOTICE.md) for licenses.
+Well-maintained MIT/ISC/Apache open-source components are preferred over reinventing PPTX rendering. See [`NOTICE.md`](NOTICE.md) for licenses.
 
 ## Requirements
 
@@ -32,47 +35,59 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` | `⌘O` / `Ctrl+O` |
-| Open Google Slides link | Titlebar **Link** / `⌘⇧O` / `Ctrl+Shift+O` (public export or Google OAuth for private) |
-| Sign in with Google | Settings hamburger / Account menu (private Slides; see [`docs/google-slides.md`](docs/google-slides.md)) |
+| Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` |
+| Sign in with Google | Settings hamburger / Account menu (private decks; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
-| High-visibility pointer | Titlebar **Pointer** toggle |
-| Laser pointer | Titlebar **Laser** — color/width in the ink bar or Settings |
-| Freehand draw | Titlebar **Draw** — color/width + **Clear** (current slide; session only) |
-| Cameo (camera PiP) | Titlebar **Cameo** toggle — drag to move; allow camera when prompted |
-| Theme / stage engine | Titlebar hamburger → Settings (**Auto** / Extend / Hi‑fi) |
-| Full screen (this display only) | `F` or View menu |
+| High-visibility pointer | Titlebar **Pointer** |
+| Laser pointer | Titlebar **Laser** — color/width in the ink bar or Settings (ephemeral trail) |
+| Freehand draw | Titlebar **Draw** — per-slide ink in slide-normalized coords; **Clear** = current slide only |
+| Cameo (camera PiP) | Titlebar **Cameo** — drag to move; allow camera when prompted |
+| Theme | Settings → **System** / **Light** / **Dark** |
+| Stage engine | Settings → **Auto** / **Extend** / **Hi‑fi** (see [`docs/render-fidelity.md`](docs/render-fidelity.md)) |
+| Full screen / Window | Titlebar toggles **Full Screen** ↔ **Window**; also `F` or View menu (current display only) |
 
 ## Product principles
 
 1. **Stay put** — never auto-move the stage to another display.
 2. **Clean stage** — slides first; chrome stays quiet.
 3. **Filmstrip is first-class** — click a preview to jump without leaving presenter mode.
+4. **Contain-fit** — slides keep native aspect; letterbox/pillarbox, never stretch width-only.
 
 ## What’s working (v0.2)
 
-- Open `.pptx` from File → Open or the empty-state CTA
-- Open **Google Slides** via Share URL → PPTX export, with optional Google OAuth for private decks; see [`docs/google-slides.md`](docs/google-slides.md)
-- High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
-- Collapsible filmstrip with OSS thumbnail renderer; click to navigate
-- Keyboard navigation and same-display fullscreen
-- **Cameo** — optional mirrored camera PiP on the stage (drag to reposition)
-- **Laser** / **Draw** — laser is ephemeral; draw ink is per-slide (Clear removes the current slide)
-- Theme + experimental **Hi‑fi** stage engine in the hamburger Settings menu
+- Open `.pptx` from File → Open, empty-state CTA, or Recent
+- **Link** — Google Slides / Drive Share URL → PPTX export; anonymous for public decks, **Google OAuth** (Desktop + PKCE) for private; see [`docs/google-slides.md`](docs/google-slides.md)
+- Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, or force **Hi‑fi**
+- True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
+- Collapsible filmstrip; keyboard navigation; same-display fullscreen with live **Full Screen** / **Window** label
+- **Cameo**, **Laser**, **Draw** (slide-normalized ink), themes
+- App icon on empty screen + Dock / packaged `build/icon.icns`
 - Render-fidelity notes: [`docs/render-fidelity.md`](docs/render-fidelity.md)
+
+## Packaged macOS `.dmg`
+
+```bash
+npm run dist:mac
+```
+
+Builds the Vite/Electron app, then runs **electron-builder** (`dmg` + `zip`) into `release/`, using `build/icon.icns`.
+
+- **Unsigned is OK** for local/Trygve use when Apple signing/notarization isn’t configured (`CSC_IDENTITY_AUTO_DISCOVERY=false` is set in the script). Gatekeeper may require right-click → Open the first time.
+- Published builds: **[GitHub Releases](https://github.com/tharvei/Present/releases)** — download the latest `Present-*.dmg` asset.
 
 ## App icon
 
 - Master / packaging: `build/icon.png` (1024²) and `build/icon.icns`
-- Dev Dock: `app.dock.setIcon` from those files in `electron/main.ts`
-- Packaged macOS: electron-builder `build.mac.icon` → `build/icon.icns` (builder script not wired yet)
+- Empty screen + Dock: same assets
+- Packaged macOS: `package.json` → `build.mac.icon` → `build/icon.icns`
 
 ## Stubbed / not yet
 
 - LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
 - Apple Keynote as a first-class target (legacy `.ppt` may already open via the OSS engine)
-- Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
+- Signed / notarized Mac builds (optional; unsigned DMG works with Gatekeeper override)
 
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
 

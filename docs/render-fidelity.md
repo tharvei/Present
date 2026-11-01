@@ -64,5 +64,8 @@ Settings shows the resolved engine and a short reason string.
 3. Compare connectors on architecture slides.
 4. Switch back to **Extend** or **Auto** anytime.
 
-Filmstrip thumbnails continue to use Extend in this PR to avoid a second
-thumbnail pipeline.
+Filmstrip thumbnails continue to use Extend to avoid a second thumbnail pipeline.
+
+## Contain-fit + ink
+
+Hi‑fi and Extend stages **contain-fit** the slide (native aspect; letterbox/pillarbox — never width-only stretch). Draw ink is stored in **slide-normalized** coordinates and remapped through the fitted slide rect on resize so strokes stay locked to the content.
