@@ -863,6 +863,17 @@ button {
   }
 }
 
+.empty-logo {
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  margin: 0 auto 1rem;
+  object-fit: contain;
+  border-radius: 0.9rem;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .empty-brand {
   margin: 0 0 0.6rem;
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Source Serif 4", serif;
