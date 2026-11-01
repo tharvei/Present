@@ -130,10 +130,24 @@ function createWindow() {
     mainWindow.loadFile(path.join(process.env.DIST!, 'index.html'))
   }
 
+  mainWindow.on('enter-full-screen', () => {
+    mainWindow?.webContents.send('present:fullscreen-changed', true)
+    setFullscreenMenuLabel(true)
+  })
+  mainWindow.on('leave-full-screen', () => {
+    mainWindow?.webContents.send('present:fullscreen-changed', false)
+    setFullscreenMenuLabel(false)
+  })
+
   mainWindow.on('closed', () => {
     mainWindow = null
     rendererReady = false
   })
+}
+
+function setFullscreenMenuLabel(isFullscreen: boolean) {
+  const item = Menu.getApplicationMenu()?.getMenuItemById('present-toggle-fullscreen')
+  if (item) item.label = isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'
 }
 
 function buildMenu() {
@@ -206,7 +220,8 @@ function buildMenu() {
           },
         },
         {
-          label: 'Enter Full Screen',
+          id: 'present-toggle-fullscreen',
+          label: mainWindow?.isFullScreen() ? 'Exit Full Screen' : 'Enter Full Screen',
           accelerator: 'Ctrl+Cmd+F',
           click: () => {
             // Fullscreen on the *current* display only — never relocate the window.

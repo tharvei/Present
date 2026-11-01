@@ -38,6 +38,8 @@ export type PresentApi = {
   onFileOpened: (cb: (filePath: string) => void) => () => void
   onToggleFilmstrip: (cb: () => void) => () => void
   onOpenGoogleSlides: (cb: () => void) => () => void
+  /** Fired when Electron enter/leave-full-screen changes (menu, F, traffic lights, etc.). */
+  onFullscreenChange: (cb: (fullscreen: boolean) => void) => () => void
 }
 
 const api: PresentApi = {
@@ -70,6 +72,11 @@ const api: PresentApi = {
     const handler = () => cb()
     ipcRenderer.on('present:open-google-slides', handler)
     return () => ipcRenderer.removeListener('present:open-google-slides', handler)
+  },
+  onFullscreenChange: (cb) => {
+    const handler = (_: Electron.IpcRendererEvent, fullscreen: boolean) => cb(Boolean(fullscreen))
+    ipcRenderer.on('present:fullscreen-changed', handler)
+    return () => ipcRenderer.removeListener('present:fullscreen-changed', handler)
   },
 }
 

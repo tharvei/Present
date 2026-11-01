@@ -64,6 +64,7 @@ export default function App() {
   const [slidesDialogOpen, setSlidesDialogOpen] = useState(false)
   const [googleAuth, setGoogleAuth] = useState<GoogleAuthStatus | null>(null)
   const [googleAuthBusy, setGoogleAuthBusy] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
@@ -269,16 +270,21 @@ export default function App() {
     const offSlides = window.present.onOpenGoogleSlides(() => {
       onOpenGoogleSlidesMenu()
     })
+    const offFullscreen = window.present.onFullscreenChange((next) => {
+      setFullscreen(next)
+    })
 
     void window.present.ready().then((queued) => {
       if (queued) onFileOpened(queued)
     })
     void refreshGoogleAuth()
+    void window.present.isFullscreen().then(setFullscreen).catch(() => undefined)
 
     return () => {
       offFile()
       offStrip()
       offSlides()
+      offFullscreen()
     }
   }, [])
 
@@ -392,11 +398,18 @@ export default function App() {
           <button
             type="button"
             className="ghost-btn"
-            onClick={() => void window.present?.toggleFullscreen()}
-            title="Fullscreen on this display (F)"
+            onClick={() => {
+              void window.present?.toggleFullscreen()?.then(setFullscreen)
+            }}
+            title={
+              fullscreen
+                ? 'Exit fullscreen (F)'
+                : 'Fullscreen on this display (F)'
+            }
+            aria-pressed={fullscreen}
             disabled={!hasPresentApi}
           >
-            Full screen
+            {fullscreen ? 'Window' : 'Full Screen'}
           </button>
           <SettingsMenu
             theme={themePreference}
