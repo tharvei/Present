@@ -4,12 +4,14 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   session,
   shell,
   systemPreferences,
 } from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -25,6 +27,33 @@ let mainWindow: BrowserWindow | null = null
 let rendererReady = false
 let pendingOpenPath: string | null = process.env.PRESENT_OPEN?.trim() || null
 
+/** Dev: repo `build/`. Packaged: Electron `resources/` (extraResources / builder). */
+function resolveAppIconPath(): string | undefined {
+  const names = process.platform === 'darwin' ? ['icon.icns', 'icon.png'] : ['icon.png', 'icon.icns']
+  const dirs = [
+    process.resourcesPath,
+    path.join(__dirname, '../build'),
+    path.join(__dirname, '../resources'),
+  ]
+  for (const dir of dirs) {
+    if (!dir) continue
+    for (const name of names) {
+      const candidate = path.join(dir, name)
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  return undefined
+}
+
+function applyDockIcon() {
+  if (process.platform !== 'darwin' || !app.dock) return
+  const iconPath = resolveAppIconPath()
+  if (!iconPath) return
+  const image = nativeImage.createFromPath(iconPath)
+  if (image.isEmpty()) return
+  app.dock.setIcon(image)
+}
+
 function sendOpen(filePath: string) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingOpenPath = filePath
@@ -39,6 +68,7 @@ function sendOpen(filePath: string) {
 
 function createWindow() {
   rendererReady = false
+  const icon = resolveAppIconPath()
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -48,6 +78,7 @@ function createWindow() {
     backgroundColor: '#0c0b0a',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
+    ...(icon ? { icon } : {}),
     // Stay on the display where the window was created / currently lives.
     // Do not set fullscreenable tricks or multi-display presenter mode.
     webPreferences: {
@@ -171,6 +202,7 @@ app.whenReady().then(() => {
   })
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media')
 
+  applyDockIcon()
   buildMenu()
   createWindow()
 

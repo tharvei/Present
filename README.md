@@ -55,11 +55,17 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 - **Cameo** — optional mirrored camera PiP on the stage (drag to reposition)
 - Theme System / Light / Dark in the right hamburger Settings menu
 
+## App icon
+
+- Master / packaging: `build/icon.png` (1024²) and `build/icon.icns`
+- Dev Dock: `app.dock.setIcon` from those files in `electron/main.ts`
+- Packaged macOS: electron-builder `build.mac.icon` → `build/icon.icns` (builder script not wired yet)
+
 ## Stubbed / not yet
 
 - Laser pointer and on-slide drawing
 - Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
-- Packaged installers (`electron-builder` not wired yet)
+- Packaged installers (`electron-builder` dependency / npm script not wired yet; `package.json#build` is ready)
 
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes.
 
