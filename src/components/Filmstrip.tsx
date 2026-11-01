@@ -11,10 +11,12 @@ export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
   const count = thumbnails.length
   const itemRefs = useRef(new Map<number, HTMLButtonElement>())
 
-  // Keep keyboard focus on the current slide so the active gold frame is the only indicator.
+  // Keep the active preview in the filmstrip viewport, and keep keyboard focus on it
+  // when focus is already inside the strip (preventScroll avoids scrolling the window).
   useEffect(() => {
     const active = itemRefs.current.get(currentIndex)
     if (!active) return
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
     const focused = document.activeElement
     if (focused instanceof HTMLElement && focused.classList.contains('filmstrip-item') && focused !== active) {
       active.focus({ preventScroll: true })
