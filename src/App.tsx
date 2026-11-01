@@ -507,8 +507,8 @@ export default function App() {
                 className="empty-logo"
                 src={presentIcon}
                 alt=""
-                width={64}
-                height={64}
+                width={128}
+                height={128}
                 draggable={false}
               />
               <h1 className="empty-brand">Present</h1>
