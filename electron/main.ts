@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  session,
+  shell,
+  systemPreferences,
+} from 'electron'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fs from 'node:fs/promises'
@@ -157,6 +166,11 @@ async function openPresentationDialog(): Promise<string | null> {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media')
+  })
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media')
+
   buildMenu()
   createWindow()
 
@@ -205,3 +219,13 @@ ipcMain.handle('present:toggle-fullscreen', () => {
 })
 
 ipcMain.handle('present:is-fullscreen', () => mainWindow?.isFullScreen() ?? false)
+
+ipcMain.handle('present:request-camera', async () => {
+  if (process.platform === 'darwin') {
+    const status = systemPreferences.getMediaAccessStatus('camera')
+    if (status === 'granted') return true
+    if (status === 'denied' || status === 'restricted') return false
+    return systemPreferences.askForMediaAccess('camera')
+  }
+  return true
+})

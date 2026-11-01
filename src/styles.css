@@ -112,7 +112,9 @@ button {
 .ghost-btn,
 .icon-btn,
 .primary-btn,
-.theme-control {
+.theme-control,
+.settings-menu,
+.recent-menu {
   -webkit-app-region: no-drag;
 }
 
@@ -562,13 +564,115 @@ button {
   }
 }
 
+.settings-menu {
+  position: relative;
+}
+
+.settings-trigger {
+  color: var(--ink-muted);
+}
+
+.settings-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  min-width: 220px;
+  padding: 12px;
+  border: 1px solid var(--bg-panel-edge);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-panel) 94%, black);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='light'] .settings-dropdown {
+  background: color-mix(in srgb, var(--bg-panel) 96%, white);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
+}
+
+.settings-heading {
+  margin: 0 0 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.settings-section {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-label {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink);
+}
+
+.settings-dropdown .theme-control {
+  width: 100%;
+  justify-content: stretch;
+}
+
+.settings-dropdown .theme-chip {
+  flex: 1 1 0;
+  text-align: center;
+}
+
 .cameo-slot {
   position: absolute;
-  border-radius: 999px;
-  border: 2px solid rgba(243, 235, 225, 0.35);
-  background: rgba(12, 11, 10, 0.35);
+  z-index: 15;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(243, 235, 225, 0.45);
+  background: rgba(12, 11, 10, 0.55);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.cameo-slot.is-pending {
+  opacity: 0.55;
+}
+
+.cameo-slot.is-live {
+  opacity: 1;
+}
+
+.cameo-slot:active {
+  cursor: grabbing;
+}
+
+.cameo-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   pointer-events: none;
-  display: none;
+  background: #111;
+}
+
+.cameo-slot.is-mirrored .cameo-video {
+  transform: scaleX(-1);
+}
+
+.stage--pointer-on .cameo-slot,
+.stage--pointer-on .cameo-slot * {
+  cursor: grab !important;
+}
+
+.stage--pointer-on .cameo-slot:active,
+.stage--pointer-on .cameo-slot:active * {
+  cursor: grabbing !important;
+}
+
+:root[data-theme='light'] .cameo-slot {
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
 .empty-state {

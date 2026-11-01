@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { DeckWorkspace } from './components/DeckWorkspace'
 import { RecentMenu } from './components/RecentMenu'
+import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
-import { ThemeControl } from './components/ThemeControl'
 import { warmPptxEngine } from './lib/pptx-engine'
 import { readRecentPaths, rememberRecentPath } from '@/lib/recent'
 import {
@@ -27,6 +27,7 @@ export default function App() {
   const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [pointerEnabled, setPointerEnabled] = useState(false)
+  const [cameoEnabled, setCameoEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
@@ -152,7 +153,6 @@ export default function App() {
           </div>
         </div>
         <div className="titlebar-actions">
-          <ThemeControl value={themePreference} onChange={setThemePreference} />
           {deck && (
             <button
               type="button"
@@ -162,6 +162,17 @@ export default function App() {
               title="High-visibility pointer on the stage"
             >
               Pointer
+            </button>
+          )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${cameoEnabled ? 'is-pressed' : ''}`}
+              onClick={() => setCameoEnabled((v) => !v)}
+              aria-pressed={cameoEnabled}
+              title="Show your camera as a cameo on the stage"
+            >
+              Cameo
             </button>
           )}
           <RecentMenu
@@ -183,6 +194,7 @@ export default function App() {
           >
             Full screen
           </button>
+          <SettingsMenu theme={themePreference} onThemeChange={setThemePreference} />
         </div>
       </header>
 
@@ -200,7 +212,12 @@ export default function App() {
             fileName={deck.fileName}
             filmstripCollapsed={filmstripCollapsed}
             pointerEnabled={pointerEnabled}
+            cameoEnabled={cameoEnabled}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+            onCameoDenied={(message) => {
+              setCameoEnabled(false)
+              setError(message)
+            }}
             onError={(message) => setError(message)}
             onParsed={(presentation) => {
               console.info('[present] parsed slides', presentation.document.slides.length)

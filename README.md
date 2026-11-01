@@ -36,6 +36,8 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
 | High-visibility pointer | Titlebar **Pointer** toggle |
+| Cameo (camera PiP) | Titlebar **Cameo** toggle — drag to move; allow camera when prompted |
+| Theme | Titlebar hamburger (right) → Settings |
 | Full screen (this display only) | `F` or View menu |
 
 ## Product principles
@@ -50,11 +52,11 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 - High-fidelity stage via `@extend-ai/react-pptx` (fit-page, slide mode)
 - Collapsible filmstrip with OSS thumbnail renderer; click to navigate
 - Keyboard navigation and same-display fullscreen
-- Stub `CameoSlot` reserved for presenter camera overlay
+- **Cameo** — optional mirrored camera PiP on the stage (drag to reposition)
+- Theme System / Light / Dark in the right hamburger Settings menu
 
 ## Stubbed / not yet
 
-- **Cameo** (camera overlay) — layout hook only (`src/components/CameoSlot.tsx`)
 - Laser pointer and on-slide drawing
 - Google Slides / Apple Keynote as first-class targets (legacy `.ppt` may already open via the OSS engine)
 - Packaged installers (`electron-builder` not wired yet)
