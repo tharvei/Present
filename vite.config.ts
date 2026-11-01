@@ -78,6 +78,7 @@ export default defineConfig({
             '.',
             '--no-sandbox',
             '--remote-debugging-port=9222',
+            '--remote-allow-origins=*',
             '--enable-logging',
           ])
         },

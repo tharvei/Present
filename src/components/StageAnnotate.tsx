@@ -1,6 +1,15 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import type { AnnotateMode, AnnotatePoint, AnnotateStroke } from '@/lib/annotate'
-import { newStrokeId } from '@/lib/annotate'
+import {
+  inkWidthForSlide,
+  newStrokeId,
+  resolveSlideContentRect,
+  slideNormToStagePoint,
+  stagePointToSlideNorm,
+  type AnnotateMode,
+  type AnnotatePoint,
+  type AnnotateStroke,
+  type SlideContentRect,
+} from '@/lib/annotate'
 
 type Props = {
   mode: AnnotateMode
@@ -16,8 +25,8 @@ type Props = {
 type TrailPoint = AnnotatePoint & { t: number }
 
 /**
- * Full-bleed canvas over the slide. Draw = per-slide ink; laser = fading trail.
- * Does not affect fit-page / Cameo / same-window rules.
+ * Full-bleed canvas over the stage. Ink is stored in slide-normalized coords and
+ * mapped through the contain-fitted slide rect so drawings track resize.
  */
 export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrokesChange }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -29,6 +38,7 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
   const modeRef = useRef(mode)
   const activePointer = useRef<number | null>(null)
   const rafRef = useRef(0)
+  const slideRectRef = useRef<SlideContentRect | null>(null)
 
   strokesRef.current = strokes
   colorRef.current = color
@@ -48,6 +58,11 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
     const parent = canvas.parentElement
     if (!parent) return
 
+    const measureSlide = () => {
+      slideRectRef.current = resolveSlideContentRect(parent)
+      return slideRectRef.current
+    }
+
     const paint = () => {
       const ctx = canvas.getContext('2d')
       if (!ctx) return
@@ -57,37 +72,39 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
       const cssH = canvas.clientHeight
       ctx.clearRect(0, 0, cssW, cssH)
 
+      const slide = measureSlide()
+
       const all = [...strokesRef.current]
       if (draftRef.current) all.push(draftRef.current)
       for (const stroke of all) {
-        drawStroke(ctx, stroke, cssW, cssH, 1)
+        drawStroke(ctx, stroke, slide, cssW, cssH, 1)
       }
 
       const trail = laserTrailRef.current
       if (trail.length > 0) {
         const c = colorRef.current
-        const w = widthRef.current
+        const w = inkWidthForSlide(widthRef.current, slide, cssW, cssH)
         ctx.save()
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
         for (let i = 1; i < trail.length; i++) {
-          const a = trail[i - 1]
-          const b = trail[i]
+          const a = slideNormToStagePoint(trail[i - 1], slide)
+          const b = slideNormToStagePoint(trail[i], slide)
           const age = i / Math.max(1, trail.length - 1)
           ctx.strokeStyle = withAlpha(c, 0.12 + age * 0.8)
           ctx.lineWidth = w * (0.35 + age * 0.85)
           ctx.shadowColor = c
           ctx.shadowBlur = 10 * age
           ctx.beginPath()
-          ctx.moveTo(a.x * cssW, a.y * cssH)
-          ctx.lineTo(b.x * cssW, b.y * cssH)
+          ctx.moveTo(a.x, a.y)
+          ctx.lineTo(b.x, b.y)
           ctx.stroke()
         }
-        const tip = trail[trail.length - 1]
+        const tip = slideNormToStagePoint(trail[trail.length - 1], slide)
         ctx.fillStyle = c
         ctx.shadowBlur = 16
         ctx.beginPath()
-        ctx.arc(tip.x * cssW, tip.y * cssH, Math.max(3.5, w * 0.75), 0, Math.PI * 2)
+        ctx.arc(tip.x, tip.y, Math.max(3.5, w * 0.75), 0, Math.PI * 2)
         ctx.fill()
         ctx.restore()
       }
@@ -106,6 +123,7 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
         canvas.style.width = `${w}px`
         canvas.style.height = `${h}px`
       }
+      measureSlide()
       paint()
     }
 
@@ -135,12 +153,16 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
   function normFromEvent(e: ReactPointerEvent<HTMLCanvasElement>): AnnotatePoint | null {
     const canvas = canvasRef.current
     if (!canvas) return null
+    const parent = canvas.parentElement
+    if (!parent) return null
     const rect = canvas.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return null
-    return {
-      x: clamp01((e.clientX - rect.left) / rect.width),
-      y: clamp01((e.clientY - rect.top) / rect.height),
-    }
+    const slide = resolveSlideContentRect(parent)
+    slideRectRef.current = slide
+    if (slide.width < 2 || slide.height < 2) return null
+    const stageX = e.clientX - rect.left
+    const stageY = e.clientY - rect.top
+    return stagePointToSlideNorm(stageX, stageY, slide)
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLCanvasElement>) {
@@ -213,6 +235,7 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
 function drawStroke(
   ctx: CanvasRenderingContext2D,
   stroke: AnnotateStroke,
+  slide: SlideContentRect,
   cssW: number,
   cssH: number,
   alpha: number,
@@ -222,11 +245,10 @@ function drawStroke(
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.strokeStyle = withAlpha(stroke.color, alpha)
-  ctx.lineWidth = stroke.width
+  ctx.lineWidth = inkWidthForSlide(stroke.width, slide, cssW, cssH)
   ctx.beginPath()
   stroke.points.forEach((p, i) => {
-    const x = p.x * cssW
-    const y = p.y * cssH
+    const { x, y } = slideNormToStagePoint(p, slide)
     if (i === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   })
@@ -241,8 +263,4 @@ function withAlpha(hex: string, alpha: number): string {
   const g = Number.parseInt(raw.slice(2, 4), 16)
   const b = Number.parseInt(raw.slice(4, 6), 16)
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-function clamp01(n: number): number {
-  return Math.min(1, Math.max(0, n))
 }
