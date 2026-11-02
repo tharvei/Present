@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import {
   ReactPptxViewer,
   usePptxViewer,
@@ -15,6 +15,10 @@ import { shouldIgnoreStageNavKey } from '@/lib/stage-keys'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
+import {
+  computeFilmstripWindow,
+  type FilmstripRenderWindow,
+} from '@/lib/filmstrip-window'
 import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 type Props = {
@@ -64,6 +68,7 @@ export function DeckWorkspace({
 }: Props) {
   const viewer = usePptxViewer()
   const stageRef = useRef<HTMLDivElement>(null)
+  const filmstripWindowRef = useRef<FilmstripRenderWindow | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
   /** Speaker notes text keyed by slide index (from Extend parse). */
@@ -92,16 +97,17 @@ export function DeckWorkspace({
     return () => onAnnotateCanClearChange(false)
   }, [onAnnotateCanClearChange])
 
-  const visibleWindow = useMemo(() => {
-    const start = Math.max(0, currentIndex - 4)
-    const end = Math.min(Math.max(slideCount - 1, 0), currentIndex + 8)
-    const visible: number[] = []
-    for (let i = start; i <= end; i++) visible.push(i)
-    const prefetch: number[] = []
-    for (let i = end + 1; i <= Math.min(slideCount - 1, end + 4); i++) prefetch.push(i)
-    for (let i = Math.max(0, start - 2); i < start; i++) prefetch.push(i)
-    return { visibleSlideIndexes: visible, prefetchSlideIndexes: prefetch }
-  }, [currentIndex, slideCount])
+  // Sticky window — avoid new array identities on every ArrowDown (thumb grey flash).
+  useEffect(() => {
+    filmstripWindowRef.current = null
+  }, [slideCount])
+
+  const visibleWindow = computeFilmstripWindow(
+    currentIndex,
+    slideCount,
+    filmstripWindowRef.current,
+  )
+  filmstripWindowRef.current = visibleWindow
 
   const { thumbnails } = usePptxViewerThumbnails(viewer.controller, {
     resolution: { maxWidth: 180, maxHeight: 120 },
@@ -113,6 +119,10 @@ export function DeckWorkspace({
     function onKey(e: KeyboardEvent) {
       if (shouldIgnoreStageNavKey(e)) return
 
+      // Always advance React state. Do NOT call controller.next()/previous() —
+      // those read a stale latestSlideRef under rapid key repeat and drop steps,
+      // so the filmstrip "current" selection lags or skips. Controlled
+      // slideIndex={currentIndex} drives the Extend/Hi‑fi stage instead.
       if (
         e.key === 'ArrowRight' ||
         e.key === 'ArrowDown' ||
@@ -120,26 +130,16 @@ export function DeckWorkspace({
         e.key === ' '
       ) {
         e.preventDefault()
-        if (useHiFi) {
-          setCurrentIndex((i) => Math.min(slideCount - 1, i + 1))
-        } else {
-          void viewer.controller?.next()
-        }
+        setCurrentIndex((i) => Math.min(slideCount - 1, i + 1))
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault()
-        if (useHiFi) {
-          setCurrentIndex((i) => Math.max(0, i - 1))
-        } else {
-          void viewer.controller?.previous()
-        }
+        setCurrentIndex((i) => Math.max(0, i - 1))
       } else if (e.key === 'Home') {
         e.preventDefault()
-        if (useHiFi) setCurrentIndex(0)
-        else void viewer.controller?.goToSlide(0)
+        setCurrentIndex(0)
       } else if (e.key === 'End' && slideCount > 0) {
         e.preventDefault()
-        if (useHiFi) setCurrentIndex(slideCount - 1)
-        else void viewer.controller?.goToSlide(slideCount - 1)
+        setCurrentIndex(slideCount - 1)
       } else if (e.key === 'f' || e.key === 'F') {
         void window.present?.toggleFullscreen()
       } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -162,15 +162,7 @@ export function DeckWorkspace({
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [
-    viewer.controller,
-    slideCount,
-    onToggleFilmstrip,
-    onToggleNotes,
-    blankMode,
-    onBlankModeChange,
-    useHiFi,
-  ])
+  }, [slideCount, onToggleFilmstrip, onToggleNotes, blankMode, onBlankModeChange])
 
   useEffect(() => {
     const node = stageRef.current
@@ -214,10 +206,7 @@ export function DeckWorkspace({
         <Filmstrip
           thumbnails={thumbnails}
           currentIndex={currentIndex}
-          onSelect={(index) => {
-            setCurrentIndex(index)
-            if (!useHiFi) void viewer.controller?.goToSlide(index)
-          }}
+          onSelect={(index) => setCurrentIndex(index)}
         />
       )}
       <div className={`stage-column ${notesOpen ? 'has-notes' : ''}`}>
@@ -258,7 +247,10 @@ export function DeckWorkspace({
                   onParsed?.(presentation)
                   void viewer.controller?.setZoom('fit-page')
                 }}
-                onSlideChange={(index) => setCurrentIndex(index)}
+                onSlideChange={(index) => {
+                  // Viewer-originated changes only; ignore echoes of our controlled index.
+                  setCurrentIndex((current) => (current === index ? current : index))
+                }}
                 onError={(err) => onError?.(err.message)}
                 renderLoading={() => <div className="stage-loading">Rendering slides…</div>}
               />

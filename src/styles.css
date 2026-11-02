@@ -415,10 +415,16 @@ button {
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--thumb-border);
-  background: #111;
+  /* Paper-like placeholder — avoid near-black #111 flash when a thumb briefly
+     re-enters "rendering" during rapid filmstrip nav. */
+  background: color-mix(in srgb, var(--bg-panel) 70%, #c8c4bc);
   /* Keep border-width stable — growing 1→2px used to clip the last preview
      after ArrowDown until a later navigation remeasured scroll. */
   transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 180ms var(--ease);
+}
+
+.filmstrip-thumb-surface:not(:empty) {
+  background: #fff;
 }
 
 .filmstrip-item:hover .filmstrip-thumb {
@@ -452,6 +458,11 @@ button {
   inset: auto 6px 6px auto;
   font-size: 0.7rem;
   color: var(--ink-muted);
+}
+
+/* Keep painted thumbs visible if status briefly flaps to "rendering". */
+.filmstrip-thumb-surface:not(:empty) ~ .filmstrip-thumb-status:not(.is-error) {
+  display: none;
 }
 
 .filmstrip-thumb-status.is-error {
