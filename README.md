@@ -43,7 +43,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | High-visibility pointer | Titlebar **Pointer** |
 | Laser pointer | Titlebar **Laser** — color/width in the ink bar or Settings (ephemeral trail) |
 | Freehand draw | Titlebar **Draw** — per-slide ink in slide-normalized coords; **Clear** = current slide only |
-| Cameo (camera PiP) | Titlebar **Cameo** — drag to move; allow camera when prompted |
+| Cameo (camera PiP) | Titlebar **Cameo** — drag to move; `<` bottom-left, `>` default bottom-right |
 | Speaker notes | Titlebar **Notes** / `N` — panel under the stage for the current slide |
 | Blank black / white | Titlebar **Blank** cycles off → black → white; `B` / `W` toggle; `Esc` or click restores |
 | Theme | Settings → **System** / **Light** / **Dark** |
