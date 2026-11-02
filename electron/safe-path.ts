@@ -4,8 +4,8 @@
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
-const MAX_FILE_BYTES = 512 * 1024 * 1024 // 512 MiB
 const ALLOWED_EXT = new Set(['.pptx', '.pdf'])
 
 export async function assertReadablePresentationPath(filePath: unknown): Promise<string> {
@@ -45,7 +45,7 @@ export async function assertReadablePresentationPath(filePath: unknown): Promise
   if (st.size <= 0) {
     throw new Error('File is empty.')
   }
-  if (st.size > MAX_FILE_BYTES) {
+  if (st.size > MAX_PRESENTATION_BYTES) {
     throw new Error('File is too large to open.')
   }
   return real
