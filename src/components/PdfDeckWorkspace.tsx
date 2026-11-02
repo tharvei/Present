@@ -8,6 +8,7 @@ import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
+import { FilmstripItemButton } from './FilmstripItemButton'
 import { ensureFilmstripItemVisible } from '@/lib/filmstrip-scroll'
 import { shouldIgnoreStageNavKey } from '@/lib/stage-keys'
 
@@ -303,24 +304,26 @@ export function PdfDeckWorkspace({
           </div>
           <div className="filmstrip-scroller" role="list">
             {thumbs.map((thumb) => (
-              <button
+              <FilmstripItemButton
                 key={thumb.index}
-                type="button"
-                role="listitem"
-                data-slide-index={thumb.index}
-                ref={(node) => {
+                index={thumb.index}
+                active={thumb.index === currentIndex}
+                label={`Go to page ${thumb.index + 1}`}
+                onSelect={setCurrentIndex}
+                buttonRef={(node) => {
                   if (node) filmstripItemRefs.current.set(thumb.index, node)
                   else filmstripItemRefs.current.delete(thumb.index)
                 }}
-                className={`filmstrip-item ${thumb.index === currentIndex ? 'is-active' : ''}`}
-                onClick={() => setCurrentIndex(thumb.index)}
-                aria-current={thumb.index === currentIndex ? 'true' : undefined}
-                aria-label={`Go to page ${thumb.index + 1}`}
               >
                 <span className="filmstrip-index">{thumb.index + 1}</span>
                 <span className="filmstrip-thumb">
                   {thumb.url ? (
-                    <img className="filmstrip-thumb-surface" src={thumb.url} alt="" />
+                    <img
+                      className="filmstrip-thumb-surface"
+                      src={thumb.url}
+                      alt=""
+                      draggable={false}
+                    />
                   ) : (
                     <span
                       className={`filmstrip-thumb-status ${thumb.status === 'error' ? 'is-error' : ''}`}
@@ -329,7 +332,7 @@ export function PdfDeckWorkspace({
                     </span>
                   )}
                 </span>
-              </button>
+              </FilmstripItemButton>
             ))}
           </div>
         </aside>

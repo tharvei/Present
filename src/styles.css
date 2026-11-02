@@ -388,6 +388,8 @@ button {
   background: transparent;
   text-align: left;
   outline: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .filmstrip-item:focus,
@@ -446,11 +448,27 @@ button {
 .filmstrip-thumb-surface {
   width: 100%;
   height: 100%;
+  /* Present has no filmstrip reorder DnD — block native <img>/SVG drag so a
+     slight click+drag still selects the page instead of greying out. */
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
 }
 
 .filmstrip-thumb-surface > * {
   width: 100% !important;
   height: 100% !important;
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.filmstrip-thumb img,
+.filmstrip-thumb svg,
+.filmstrip-thumb canvas {
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
 }
 
 .filmstrip-thumb-status {
