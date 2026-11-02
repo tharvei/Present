@@ -49,6 +49,8 @@ npm run dist:mac:unsigned
 
 Output is built under `/tmp/present-electron-release` (outside `~/Documents`, where Sequoia’s sticky `com.apple.provenance` breaks codesign), then copied to `release/Present-*-arm64.dmg` (and zip). Upload to [GitHub Releases](https://github.com/tharvei/Present/releases).
 
+For **Mac App Store** (`.pkg`, Apple Distribution, sandbox), see [`docs/mac-app-store.md`](./mac-app-store.md) and `npm run dist:mas`.
+
 ## Config (in repo, no secrets)
 
 - Identity: `CSC_NAME` defaults to the Developer ID SHA-1 hash on this machine (or CN)

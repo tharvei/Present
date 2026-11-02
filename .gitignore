@@ -11,3 +11,5 @@ release
 *.local
 !docs/**/*.example
 .vite
+*.provisionprofile
+build/present.mas.provisionprofile

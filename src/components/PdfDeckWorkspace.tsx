@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react'
+import '@/lib/pdfjs-runtime-polyfills'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import pdfWorkerUrl from '@/pdf.worker?worker&url'
 import { CameoSlot } from './CameoSlot'
 import { SpeakerNotesPanel } from './SpeakerNotesPanel'
 import { StageAnnotate } from './StageAnnotate'
@@ -8,7 +9,7 @@ import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
 
-GlobalWorkerOptions.workerSrc = pdfWorker
+GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 type Props = {
   source: ArrayBuffer

@@ -76,12 +76,16 @@ npm run dist:mac
 
 # Unsigned (no Keychain cert / no Apple auth)
 npm run dist:mac:unsigned
+
+# Mac App Store .pkg (Apple Distribution + sandbox) — see docs/mac-app-store.md
+npm run dist:mas
 ```
 
 Builds into `release/` with `build/icon.icns`. Signing uses **Developer ID Application: Trygve Harvei (WX838P2L79)**; notarization needs `APPLE_ID` + app-specific password (or API key) in the environment / gitignored `.env.signing.local` — never commit secrets.
 
 - Published builds: **[GitHub Releases](https://github.com/tharvei/Present/releases)** — download the latest `Present-*.dmg` asset.
 - Full signing steps: [`docs/mac-signing.md`](docs/mac-signing.md)
+- App Store path: [`docs/mac-app-store.md`](docs/mac-app-store.md)
 
 ## App icon
 

@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "postinstall": "node ./scripts/ensure-electron-path.mjs",
     "dist:mac": "node ./scripts/dist-mac.mjs",
-    "dist:mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip && node ./scripts/copy-release-artifacts.mjs"
+    "dist:mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip && node ./scripts/copy-release-artifacts.mjs",
+    "dist:mas": "node ./scripts/dist-mas.mjs"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.4.0",
@@ -63,6 +64,16 @@
         "dmg",
         "zip"
       ]
+    },
+    "mas": {
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mas.plist",
+      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
+      "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Present shows your camera as a Cameo overlay on the stage."
+      }
     },
     "files": [
       "dist/**/*",
