@@ -34,7 +34,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 | Action | Shortcut |
 | --- | --- |
-| Open `.pptx` | `⌘O` / `Ctrl+O` |
+| Open `.pptx` / `.pdf` | `⌘O` / `Ctrl+O` |
 | Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` |
 | Sign in with Google | Settings hamburger / Account menu (private decks; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
@@ -59,7 +59,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ## What’s working (v0.3)
 
-- Open `.pptx` from File → Open, empty-state CTA, or Recent
+- Open `.pptx` or `.pdf` (pages as slides) from File → Open, empty-state CTA, or Recent
 - **Link** — Google Slides / Drive Share URL → PPTX export; anonymous for public decks, **Google OAuth** (Desktop + PKCE) for private; see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, or force **Hi‑fi**
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize

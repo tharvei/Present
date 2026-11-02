@@ -33,6 +33,8 @@ import {
   type ThemePreference,
 } from '@/lib/theme'
 import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/blank-stage'
+import { isPdfBytes, isPdfFileName } from '@/lib/pdf-deck'
+import { PdfDeckWorkspace } from './components/PdfDeckWorkspace'
 import presentIcon from '@/assets/present-icon.png'
 
 function fileNameFromPath(filePath: string): string {
@@ -43,6 +45,7 @@ type OpenDeck = {
   filePath: string
   fileName: string
   source: ArrayBuffer
+  kind: 'pptx' | 'pdf'
 }
 
 export default function App() {
@@ -114,9 +117,9 @@ export default function App() {
   }, [stageEnginePreference])
 
   useEffect(() => {
-    if (!deck) {
+    if (!deck || deck.kind === 'pdf') {
       setAutoPick(null)
-      setAutoReason(null)
+      setAutoReason(deck?.kind === 'pdf' ? 'PDF pages (raster)' : null)
       return
     }
     if (stageEnginePreference !== 'auto') {
@@ -204,9 +207,11 @@ export default function App() {
         filePath: result.sourceUrl,
         fileName: result.fileName,
         source: copy.buffer,
+        kind: 'pptx',
       })
       setCanClearAnnotate(false)
       setAnnotateMode('off')
+      setBlankMode('off')
       setSlidesDialogOpen(false)
       setRecentPaths(rememberRecentPath(result.sourceUrl))
       console.info(
@@ -237,15 +242,20 @@ export default function App() {
       const copy = new Uint8Array(bytes.byteLength)
       copy.set(bytes)
       const source = copy.buffer
+      const fileName = fileNameFromPath(filePath)
+      const kind: OpenDeck['kind'] =
+        isPdfFileName(fileName) || isPdfBytes(copy) ? 'pdf' : 'pptx'
       setDeck({
         filePath,
-        fileName: fileNameFromPath(filePath),
+        fileName,
         source,
+        kind,
       })
       setCanClearAnnotate(false)
       setAnnotateMode('off')
+      setBlankMode('off')
       setRecentPaths(rememberRecentPath(filePath))
-      console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes)`)
+      console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes, ${kind})`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open presentation.')
       setDeck(null)
@@ -502,33 +512,60 @@ export default function App() {
 
       <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
-          <DeckWorkspace
-            key={deck.filePath}
-            source={deck.source}
-            fileName={deck.fileName}
-            filmstripCollapsed={filmstripCollapsed}
-            pointerEnabled={pointerEnabled}
-            cameoEnabled={cameoEnabled}
-            annotateMode={annotateMode}
-            annotateColor={annotateColor}
-            annotateWidth={annotateWidth}
-            annotateClearRef={clearAnnotateRef}
-            onAnnotateCanClearChange={setCanClearAnnotate}
-            resolvedStageEngine={resolvedStageEngine}
-            notesOpen={notesOpen}
-            onToggleNotes={() => setNotesOpen((v) => !v)}
-            blankMode={blankMode}
-            onBlankModeChange={setBlankMode}
-            onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
-            onCameoDenied={(message) => {
-              setCameoEnabled(false)
-              setError(message)
-            }}
-            onError={(message) => setError(message)}
-            onParsed={(presentation) => {
-              console.info('[present] parsed slides', presentation.document.slides.length)
-            }}
-          />
+          deck.kind === 'pdf' ? (
+            <PdfDeckWorkspace
+              key={deck.filePath}
+              source={deck.source}
+              fileName={deck.fileName}
+              filmstripCollapsed={filmstripCollapsed}
+              pointerEnabled={pointerEnabled}
+              cameoEnabled={cameoEnabled}
+              annotateMode={annotateMode}
+              annotateColor={annotateColor}
+              annotateWidth={annotateWidth}
+              annotateClearRef={clearAnnotateRef}
+              onAnnotateCanClearChange={setCanClearAnnotate}
+              notesOpen={notesOpen}
+              onToggleNotes={() => setNotesOpen((v) => !v)}
+              blankMode={blankMode}
+              onBlankModeChange={setBlankMode}
+              onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+              onCameoDenied={(message) => {
+                setCameoEnabled(false)
+                setError(message)
+              }}
+              onError={(message) => setError(message)}
+              onReady={(pages) => console.info('[present] pdf pages', pages)}
+            />
+          ) : (
+            <DeckWorkspace
+              key={deck.filePath}
+              source={deck.source}
+              fileName={deck.fileName}
+              filmstripCollapsed={filmstripCollapsed}
+              pointerEnabled={pointerEnabled}
+              cameoEnabled={cameoEnabled}
+              annotateMode={annotateMode}
+              annotateColor={annotateColor}
+              annotateWidth={annotateWidth}
+              annotateClearRef={clearAnnotateRef}
+              onAnnotateCanClearChange={setCanClearAnnotate}
+              resolvedStageEngine={resolvedStageEngine}
+              notesOpen={notesOpen}
+              onToggleNotes={() => setNotesOpen((v) => !v)}
+              blankMode={blankMode}
+              onBlankModeChange={setBlankMode}
+              onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+              onCameoDenied={(message) => {
+                setCameoEnabled(false)
+                setError(message)
+              }}
+              onError={(message) => setError(message)}
+              onParsed={(presentation) => {
+                console.info('[present] parsed slides', presentation.document.slides.length)
+              }}
+            />
+          )
         ) : (
           <main className="empty-state">
             <div className="empty-copy">
@@ -556,7 +593,7 @@ export default function App() {
                     : loading
                       ? 'Opening…'
                       : engineReady
-                        ? 'Open a .pptx'
+                        ? 'Open .pptx / .pdf'
                         : 'Preparing engine…'}
                 </button>
                 <button

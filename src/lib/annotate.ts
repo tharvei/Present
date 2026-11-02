@@ -32,6 +32,7 @@ const SLIDE_CONTENT_SELECTORS = [
   '[data-present-slide]',
   '.hifi-stage-scaler',
   '[data-rpv-slide-wrapper]',
+  '.pdf-stage-canvas',
 ] as const
 
 export const ANNOTATE_COLORS = [
