@@ -35,6 +35,9 @@ export type PresentApi = {
   isFullscreen: () => Promise<boolean>
   /** macOS camera TCC prompt (and Electron media permission). */
   requestCameraAccess: () => Promise<boolean>
+  sofficeStatus: () => Promise<{ available: boolean; path: string | null; hint: string | null }>
+  /** LibreOffice headless PPTX → PDF for Raster stage. */
+  convertPptxToPdf: (bytes: Uint8Array) => Promise<Uint8Array>
   onFileOpened: (cb: (filePath: string) => void) => () => void
   onToggleFilmstrip: (cb: () => void) => () => void
   onOpenGoogleSlides: (cb: () => void) => () => void
@@ -58,6 +61,8 @@ const api: PresentApi = {
   toggleFullscreen: () => ipcRenderer.invoke('present:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),
   requestCameraAccess: () => ipcRenderer.invoke('present:request-camera'),
+  sofficeStatus: () => ipcRenderer.invoke('present:soffice-status'),
+  convertPptxToPdf: (bytes) => ipcRenderer.invoke('present:convert-pptx-pdf', bytes),
   onFileOpened: (cb) => {
     const handler = (_: Electron.IpcRendererEvent, filePath: string) => cb(filePath)
     ipcRenderer.on('present:file-opened', handler)

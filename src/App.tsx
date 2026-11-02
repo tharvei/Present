@@ -74,6 +74,10 @@ export default function App() {
   const [fullscreen, setFullscreen] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
+  const [sofficeAvailable, setSofficeAvailable] = useState<boolean | null>(null)
+  const [sofficeHint, setSofficeHint] = useState<string | null>(null)
+  const [rasterPdf, setRasterPdf] = useState<ArrayBuffer | null>(null)
+  const [rasterBusy, setRasterBusy] = useState(false)
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
   const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
 
@@ -187,10 +191,57 @@ export default function App() {
           setError(err instanceof Error ? err.message : 'Failed to initialize PPTX engine.')
         }
       })
+    void window.present?.sofficeStatus?.()
+      .then((status) => {
+        if (cancelled) return
+        setSofficeAvailable(status.available)
+        setSofficeHint(status.hint)
+      })
+      .catch(() => undefined)
     return () => {
       cancelled = true
     }
   }, [hasPresentApi])
+
+  useEffect(() => {
+    if (!deck || deck.kind !== 'pptx' || resolvedStageEngine !== 'raster') {
+      setRasterPdf(null)
+      setRasterBusy(false)
+      return
+    }
+    if (!window.present?.convertPptxToPdf) {
+      setError('Raster stage needs the Present bridge (convertPptxToPdf).')
+      return
+    }
+
+    let cancelled = false
+    setRasterBusy(true)
+    setRasterPdf(null)
+    void (async () => {
+      try {
+        const pdf = await window.present!.convertPptxToPdf(new Uint8Array(deck.source))
+        if (cancelled) return
+        const copy = new Uint8Array(pdf.byteLength)
+        copy.set(pdf)
+        setRasterPdf(copy.buffer)
+        setSofficeAvailable(true)
+      } catch (err) {
+        if (cancelled) return
+        setRasterPdf(null)
+        setError(err instanceof Error ? err.message : 'LibreOffice raster conversion failed.')
+        await window.present?.sofficeStatus?.().then((status) => {
+          setSofficeAvailable(status.available)
+          setSofficeHint(status.hint)
+        })
+      } finally {
+        if (!cancelled) setRasterBusy(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [deck, resolvedStageEngine])
 
   async function loadGoogleSlides(url: string) {
     if (!window.present) {
@@ -462,6 +513,8 @@ export default function App() {
             onStageEnginePreferenceChange={setStageEnginePreference}
             resolvedStageEngine={resolvedStageEngine}
             autoReason={autoReason}
+            sofficeAvailable={sofficeAvailable}
+            sofficeHint={sofficeHint}
             showAnnotateTools={Boolean(deck)}
             googleAuth={googleAuth}
             googleAuthBusy={googleAuthBusy}
@@ -512,10 +565,10 @@ export default function App() {
 
       <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
-          deck.kind === 'pdf' ? (
+          deck.kind === 'pdf' || (resolvedStageEngine === 'raster' && rasterPdf) ? (
             <PdfDeckWorkspace
-              key={deck.filePath}
-              source={deck.source}
+              key={`${deck.filePath}-pdf-${resolvedStageEngine === 'raster' ? 'raster' : 'file'}`}
+              source={deck.kind === 'pdf' ? deck.source : rasterPdf!}
               fileName={deck.fileName}
               filmstripCollapsed={filmstripCollapsed}
               pointerEnabled={pointerEnabled}
@@ -537,6 +590,13 @@ export default function App() {
               onError={(message) => setError(message)}
               onReady={(pages) => console.info('[present] pdf pages', pages)}
             />
+          ) : resolvedStageEngine === 'raster' && rasterBusy ? (
+            <main className="empty-state">
+              <div className="empty-copy">
+                <p className="empty-lead">Rasterizing with LibreOffice…</p>
+                <p className="empty-hint">First run can take a minute; results are cached.</p>
+              </div>
+            </main>
           ) : (
             <DeckWorkspace
               key={deck.filePath}
@@ -550,7 +610,7 @@ export default function App() {
               annotateWidth={annotateWidth}
               annotateClearRef={clearAnnotateRef}
               onAnnotateCanClearChange={setCanClearAnnotate}
-              resolvedStageEngine={resolvedStageEngine}
+              resolvedStageEngine={resolvedStageEngine === 'raster' ? 'extend' : resolvedStageEngine}
               notesOpen={notesOpen}
               onToggleNotes={() => setNotesOpen((v) => !v)}
               blankMode={blankMode}
