@@ -9,6 +9,7 @@ import '@extend-ai/react-pptx/styles.css'
 import { CameoSlot } from './CameoSlot'
 import { Filmstrip } from './Filmstrip'
 import { HiFiStage } from './HiFiStage'
+import { SpeakerNotesPanel } from './SpeakerNotesPanel'
 import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
@@ -28,6 +29,8 @@ type Props = {
   onAnnotateCanClearChange: (canClear: boolean) => void
   /** Concrete engine after Auto resolution — sticky for this deck. */
   resolvedStageEngine: ResolvedStageEngine
+  notesOpen: boolean
+  onToggleNotes: () => void
   onToggleFilmstrip: () => void
   onCameoDenied?: (message: string) => void
   onParsed?: (presentation: ParsedPresentation) => void
@@ -46,6 +49,8 @@ export function DeckWorkspace({
   annotateClearRef,
   onAnnotateCanClearChange,
   resolvedStageEngine,
+  notesOpen,
+  onToggleNotes,
   onToggleFilmstrip,
   onCameoDenied,
   onParsed,
@@ -55,6 +60,8 @@ export function DeckWorkspace({
   const stageRef = useRef<HTMLDivElement>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
+  /** Speaker notes text keyed by slide index (from Extend parse). */
+  const [notesBySlide, setNotesBySlide] = useState<string[]>([])
   /** Draw ink keyed by slide index; laser stays ephemeral in StageAnnotate. */
   const [inkBySlide, setInkBySlide] = useState<Record<number, AnnotateStroke[]>>({})
   const useHiFi = resolvedStageEngine === 'hifi'
@@ -136,6 +143,9 @@ export function DeckWorkspace({
         else void viewer.controller?.goToSlide(slideCount - 1)
       } else if (e.key === 'f' || e.key === 'F') {
         void window.present?.toggleFullscreen()
+      } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onToggleNotes()
       } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         onToggleFilmstrip()
@@ -144,7 +154,7 @@ export function DeckWorkspace({
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewer.controller, slideCount, onToggleFilmstrip, useHiFi])
+  }, [viewer.controller, slideCount, onToggleFilmstrip, onToggleNotes, useHiFi])
 
   useEffect(() => {
     const node = stageRef.current
@@ -180,6 +190,8 @@ export function DeckWorkspace({
     return () => window.clearTimeout(id)
   }, [filmstripCollapsed, viewer.controller, useHiFi])
 
+  const currentNotes = notesBySlide[currentIndex] ?? ''
+
   return (
     <>
       {!filmstripCollapsed && (
@@ -192,68 +204,86 @@ export function DeckWorkspace({
           }}
         />
       )}
-      <StagePointer
-        enabled={pointerActive}
-        className="stage"
-        aria-label={`${fileName} — slide ${currentIndex + 1}`}
-      >
-        <div className="stage-frame stage-frame--oss" ref={stageRef}>
-          <div className={`stage-engine ${useHiFi ? 'is-hidden' : ''}`} aria-hidden={useHiFi}>
-            <ReactPptxViewer
-              ref={viewer.ref}
-              source={source}
-              mode="slide"
+      <div className={`stage-column ${notesOpen ? 'has-notes' : ''}`}>
+        <StagePointer
+          enabled={pointerActive}
+          className="stage"
+          aria-label={`${fileName} — slide ${currentIndex + 1}`}
+        >
+          <div className="stage-frame stage-frame--oss" ref={stageRef}>
+            <div className={`stage-engine ${useHiFi ? 'is-hidden' : ''}`} aria-hidden={useHiFi}>
+              <ReactPptxViewer
+                ref={viewer.ref}
+                source={source}
+                mode="slide"
+                slideIndex={currentIndex}
+                zoom="fit-page"
+                height="100%"
+                showToolbar={false}
+                showThumbnails={false}
+                showNotes={false}
+                showSlideLabels={false}
+                className="pptx-stage-viewer"
+                viewportClassName="pptx-stage-viewport"
+                onReady={() => {
+                  void viewer.controller?.setZoom('fit-page')
+                }}
+                onLoad={(presentation) => {
+                  const slides = presentation.document.slides
+                  setSlideCount(slides.length)
+                  setNotesBySlide(
+                    slides.map((slide) =>
+                      (slide.notes ?? [])
+                        .map((note) => note.text.trim())
+                        .filter(Boolean)
+                        .join('\n\n'),
+                    ),
+                  )
+                  onParsed?.(presentation)
+                  void viewer.controller?.setZoom('fit-page')
+                }}
+                onSlideChange={(index) => setCurrentIndex(index)}
+                onError={(err) => onError?.(err.message)}
+                renderLoading={() => <div className="stage-loading">Rendering slides…</div>}
+              />
+            </div>
+            {useHiFi && (
+              <HiFiStage
+                source={source}
+                slideIndex={currentIndex}
+                onSlideCount={(count) => setSlideCount(count)}
+                onError={onError}
+              />
+            )}
+            <StageAnnotate
+              mode={annotateMode}
+              color={annotateColor}
+              width={annotateWidth}
               slideIndex={currentIndex}
-              zoom="fit-page"
-              height="100%"
-              showToolbar={false}
-              showThumbnails={false}
-              showNotes={false}
-              showSlideLabels={false}
-              className="pptx-stage-viewer"
-              viewportClassName="pptx-stage-viewport"
-              onReady={() => {
-                void viewer.controller?.setZoom('fit-page')
+              strokes={annotateStrokes}
+              onStrokesChange={(strokes) => {
+                setInkBySlide((prev) => {
+                  if (strokes.length === 0) {
+                    if (!(currentIndex in prev)) return prev
+                    const next = { ...prev }
+                    delete next[currentIndex]
+                    return next
+                  }
+                  return { ...prev, [currentIndex]: strokes }
+                })
               }}
-              onLoad={(presentation) => {
-                setSlideCount(presentation.document.slides.length)
-                onParsed?.(presentation)
-                void viewer.controller?.setZoom('fit-page')
-              }}
-              onSlideChange={(index) => setCurrentIndex(index)}
-              onError={(err) => onError?.(err.message)}
-              renderLoading={() => <div className="stage-loading">Rendering slides…</div>}
             />
+            <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
           </div>
-          {useHiFi && (
-            <HiFiStage
-              source={source}
-              slideIndex={currentIndex}
-              onSlideCount={(count) => setSlideCount(count)}
-              onError={onError}
-            />
-          )}
-          <StageAnnotate
-            mode={annotateMode}
-            color={annotateColor}
-            width={annotateWidth}
-            slideIndex={currentIndex}
-            strokes={annotateStrokes}
-            onStrokesChange={(strokes) => {
-              setInkBySlide((prev) => {
-                if (strokes.length === 0) {
-                  if (!(currentIndex in prev)) return prev
-                  const next = { ...prev }
-                  delete next[currentIndex]
-                  return next
-                }
-                return { ...prev, [currentIndex]: strokes }
-              })
-            }}
-          />
-          <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
-        </div>
-      </StagePointer>
+        </StagePointer>
+        <SpeakerNotesPanel
+          open={notesOpen}
+          slideIndex={currentIndex}
+          slideCount={slideCount}
+          notesText={currentNotes}
+          onClose={onToggleNotes}
+        />
+      </div>
     </>
   )
 }
