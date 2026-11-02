@@ -1,13 +1,14 @@
 /**
  * Validate presentation paths before main-process filesystem access.
- * Renderer-supplied paths must be regular .pptx files only.
+ * Renderer-supplied paths must be regular .pptx / .pdf files only.
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-const MAX_PPTX_BYTES = 512 * 1024 * 1024 // 512 MiB
+const MAX_FILE_BYTES = 512 * 1024 * 1024 // 512 MiB
+const ALLOWED_EXT = new Set(['.pptx', '.pdf'])
 
-export async function assertReadablePptxPath(filePath: unknown): Promise<string> {
+export async function assertReadablePresentationPath(filePath: unknown): Promise<string> {
   if (typeof filePath !== 'string' || filePath.length === 0) {
     throw new Error('Missing file path.')
   }
@@ -20,8 +21,9 @@ export async function assertReadablePptxPath(filePath: unknown): Promise<string>
   }
 
   const resolved = path.resolve(filePath)
-  if (path.extname(resolved).toLowerCase() !== '.pptx') {
-    throw new Error('Only PowerPoint (.pptx) files can be opened.')
+  const ext = path.extname(resolved).toLowerCase()
+  if (!ALLOWED_EXT.has(ext)) {
+    throw new Error('Only PowerPoint (.pptx) or PDF (.pdf) files can be opened.')
   }
 
   let real: string
@@ -31,8 +33,9 @@ export async function assertReadablePptxPath(filePath: unknown): Promise<string>
     throw new Error('File not found.')
   }
 
-  if (path.extname(real).toLowerCase() !== '.pptx') {
-    throw new Error('Only PowerPoint (.pptx) files can be opened.')
+  const realExt = path.extname(real).toLowerCase()
+  if (!ALLOWED_EXT.has(realExt)) {
+    throw new Error('Only PowerPoint (.pptx) or PDF (.pdf) files can be opened.')
   }
 
   const st = await fs.stat(real)
@@ -42,11 +45,14 @@ export async function assertReadablePptxPath(filePath: unknown): Promise<string>
   if (st.size <= 0) {
     throw new Error('File is empty.')
   }
-  if (st.size > MAX_PPTX_BYTES) {
-    throw new Error('Presentation is too large to open.')
+  if (st.size > MAX_FILE_BYTES) {
+    throw new Error('File is too large to open.')
   }
   return real
 }
+
+/** @deprecated use assertReadablePresentationPath */
+export const assertReadablePptxPath = assertReadablePresentationPath
 
 function isGoogleLooksLikeUrl(value: string): boolean {
   const t = value.trim().toLowerCase()

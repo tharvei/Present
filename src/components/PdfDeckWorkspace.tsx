@@ -1,0 +1,333 @@
+import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react'
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { CameoSlot } from './CameoSlot'
+import { SpeakerNotesPanel } from './SpeakerNotesPanel'
+import { StageAnnotate } from './StageAnnotate'
+import { StagePointer } from './StagePointer'
+import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
+import type { BlankStageMode } from '@/lib/blank-stage'
+
+GlobalWorkerOptions.workerSrc = pdfWorker
+
+type Props = {
+  source: ArrayBuffer
+  fileName: string
+  filmstripCollapsed: boolean
+  pointerEnabled: boolean
+  cameoEnabled: boolean
+  annotateMode: AnnotateMode
+  annotateColor: string
+  annotateWidth: number
+  annotateClearRef: MutableRefObject<() => void>
+  onAnnotateCanClearChange: (canClear: boolean) => void
+  notesOpen: boolean
+  onToggleNotes: () => void
+  blankMode: BlankStageMode
+  onBlankModeChange: (mode: BlankStageMode) => void
+  onToggleFilmstrip: () => void
+  onCameoDenied?: (message: string) => void
+  onError?: (message: string) => void
+  onReady?: (pageCount: number) => void
+}
+
+type Thumb = { index: number; url: string | null; status: 'loading' | 'ready' | 'error' }
+
+/**
+ * PDF pages as slides — contain-fit canvas stage + filmstrip thumbs.
+ * Speaker notes stay empty (PDFs rarely embed Present-compatible notes).
+ */
+export function PdfDeckWorkspace({
+  source,
+  fileName,
+  filmstripCollapsed,
+  pointerEnabled,
+  cameoEnabled,
+  annotateMode,
+  annotateColor,
+  annotateWidth,
+  annotateClearRef,
+  onAnnotateCanClearChange,
+  notesOpen,
+  onToggleNotes,
+  blankMode,
+  onBlankModeChange,
+  onToggleFilmstrip,
+  onCameoDenied,
+  onError,
+  onReady,
+}: Props) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [slideCount, setSlideCount] = useState(0)
+  const [thumbs, setThumbs] = useState<Thumb[]>([])
+  const [inkBySlide, setInkBySlide] = useState<Record<number, AnnotateStroke[]>>({})
+  const pointerActive = pointerEnabled && annotateMode === 'off'
+  const annotateStrokes = inkBySlide[currentIndex] ?? []
+
+  annotateClearRef.current = () => {
+    setInkBySlide((prev) => {
+      if (!(currentIndex in prev)) return prev
+      const next = { ...prev }
+      delete next[currentIndex]
+      return next
+    })
+  }
+
+  useEffect(() => {
+    onAnnotateCanClearChange(annotateStrokes.length > 0)
+  }, [annotateStrokes.length, onAnnotateCanClearChange])
+
+  useEffect(() => {
+    return () => onAnnotateCanClearChange(false)
+  }, [onAnnotateCanClearChange])
+
+  useEffect(() => {
+    let cancelled = false
+    let loaded: PDFDocumentProxy | null = null
+    void (async () => {
+      try {
+        const task = getDocument({ data: source.slice(0) })
+        loaded = await task.promise
+        if (cancelled) {
+          await loaded.destroy()
+          return
+        }
+        setDoc(loaded)
+        setSlideCount(loaded.numPages)
+        setCurrentIndex(0)
+        setThumbs(
+          Array.from({ length: loaded.numPages }, (_, index) => ({
+            index,
+            url: null,
+            status: 'loading' as const,
+          })),
+        )
+        onReady?.(loaded.numPages)
+      } catch (err) {
+        onError?.(err instanceof Error ? err.message : 'Failed to open PDF.')
+      }
+    })()
+    return () => {
+      cancelled = true
+      void loaded?.destroy()
+    }
+  }, [source, onError, onReady])
+
+  const paintPage = useEffectEvent(async (pageIndex: number) => {
+    const pdf = doc
+    const canvas = canvasRef.current
+    const frame = stageRef.current
+    if (!pdf || !canvas || !frame) return
+    const page = await pdf.getPage(pageIndex + 1)
+    const base = page.getViewport({ scale: 1 })
+    const stageW = Math.max(1, frame.clientWidth)
+    const stageH = Math.max(1, frame.clientHeight)
+    const scale = Math.min(stageW / base.width, stageH / base.height)
+    const viewport = page.getViewport({ scale: Math.max(0.1, scale) })
+    const outputScale = Math.min(2, window.devicePixelRatio || 1)
+    canvas.width = Math.floor(viewport.width * outputScale)
+    canvas.height = Math.floor(viewport.height * outputScale)
+    canvas.style.width = `${viewport.width}px`
+    canvas.style.height = `${viewport.height}px`
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(outputScale, 0, 0, outputScale, 0, 0)
+    ctx.clearRect(0, 0, viewport.width, viewport.height)
+    await page.render({ canvasContext: ctx, viewport, canvas }).promise
+  })
+
+  useEffect(() => {
+    if (!doc) return
+    void paintPage(currentIndex).catch((err) => {
+      onError?.(err instanceof Error ? err.message : 'Failed to render PDF page.')
+    })
+  }, [doc, currentIndex, onError])
+
+  useEffect(() => {
+    const node = stageRef.current
+    if (!node || !doc) return
+    const observer = new ResizeObserver(() => {
+      void paintPage(currentIndex).catch(() => undefined)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [doc, currentIndex])
+
+  // Lazy filmstrip thumbs
+  useEffect(() => {
+    if (!doc || filmstripCollapsed) return
+    let cancelled = false
+    void (async () => {
+      for (let i = 0; i < doc.numPages; i++) {
+        if (cancelled) return
+        try {
+          const page = await doc.getPage(i + 1)
+          const viewport = page.getViewport({ scale: 0.2 })
+          const canvas = document.createElement('canvas')
+          canvas.width = Math.floor(viewport.width)
+          canvas.height = Math.floor(viewport.height)
+          const ctx = canvas.getContext('2d')
+          if (!ctx) continue
+          await page.render({ canvasContext: ctx, viewport, canvas }).promise
+          const url = canvas.toDataURL('image/jpeg', 0.72)
+          if (cancelled) return
+          setThumbs((prev) =>
+            prev.map((t) => (t.index === i ? { ...t, url, status: 'ready' } : t)),
+          )
+        } catch {
+          if (cancelled) return
+          setThumbs((prev) =>
+            prev.map((t) => (t.index === i ? { ...t, status: 'error' } : t)),
+          )
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [doc, filmstripCollapsed])
+
+  useEffect(() => {
+    function isEditableTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false
+      if (target.isContentEditable) return true
+      const tag = target.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (isEditableTarget(e.target)) return
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'PageDown' ||
+        e.key === ' '
+      ) {
+        e.preventDefault()
+        setCurrentIndex((i) => Math.min(slideCount - 1, i + 1))
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault()
+        setCurrentIndex((i) => Math.max(0, i - 1))
+      } else if (e.key === 'Home') {
+        e.preventDefault()
+        setCurrentIndex(0)
+      } else if (e.key === 'End' && slideCount > 0) {
+        e.preventDefault()
+        setCurrentIndex(slideCount - 1)
+      } else if (e.key === 'f' || e.key === 'F') {
+        void window.present?.toggleFullscreen()
+      } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onToggleNotes()
+      } else if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onBlankModeChange(blankMode === 'black' ? 'off' : 'black')
+      } else if ((e.key === 'w' || e.key === 'W') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onBlankModeChange(blankMode === 'white' ? 'off' : 'white')
+      } else if (e.key === 'Escape' && blankMode !== 'off') {
+        e.preventDefault()
+        onBlankModeChange('off')
+      } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault()
+        onToggleFilmstrip()
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [slideCount, onToggleFilmstrip, onToggleNotes, blankMode, onBlankModeChange])
+
+  return (
+    <>
+      {!filmstripCollapsed && (
+        <aside className="filmstrip" aria-label="PDF page previews">
+          <div className="filmstrip-chrome">
+            <span className="filmstrip-count">
+              {slideCount > 0 ? `${currentIndex + 1} / ${slideCount}` : '…'}
+            </span>
+          </div>
+          <div className="filmstrip-scroller">
+            {thumbs.map((thumb) => (
+              <button
+                key={thumb.index}
+                type="button"
+                className={`filmstrip-item ${thumb.index === currentIndex ? 'is-active' : ''}`}
+                onClick={() => setCurrentIndex(thumb.index)}
+                aria-current={thumb.index === currentIndex ? 'true' : undefined}
+              >
+                <span className="filmstrip-index">{thumb.index + 1}</span>
+                <span className="filmstrip-thumb">
+                  {thumb.url ? (
+                    <img className="filmstrip-thumb-surface" src={thumb.url} alt="" />
+                  ) : (
+                    <span
+                      className={`filmstrip-thumb-status ${thumb.status === 'error' ? 'is-error' : ''}`}
+                    >
+                      {thumb.status === 'error' ? '!' : '…'}
+                    </span>
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+      <div className={`stage-column ${notesOpen ? 'has-notes' : ''}`}>
+        <StagePointer
+          enabled={pointerActive}
+          className="stage"
+          aria-label={`${fileName} — page ${currentIndex + 1}`}
+        >
+          <div className="stage-frame stage-frame--oss stage-frame--pdf" ref={stageRef}>
+            <div className="pdf-stage-surface">
+              <canvas ref={canvasRef} className="pdf-stage-canvas" />
+            </div>
+            <StageAnnotate
+              mode={annotateMode}
+              color={annotateColor}
+              width={annotateWidth}
+              slideIndex={currentIndex}
+              strokes={annotateStrokes}
+              onStrokesChange={(strokes) => {
+                setInkBySlide((prev) => {
+                  if (strokes.length === 0) {
+                    if (!(currentIndex in prev)) return prev
+                    const next = { ...prev }
+                    delete next[currentIndex]
+                    return next
+                  }
+                  return { ...prev, [currentIndex]: strokes }
+                })
+              }}
+            />
+            <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
+            {blankMode !== 'off' && (
+              <button
+                type="button"
+                className={`stage-blank is-${blankMode}`}
+                onClick={() => onBlankModeChange('off')}
+                aria-label={
+                  blankMode === 'black'
+                    ? 'Blank black stage — click or press B / Esc to show pages'
+                    : 'Blank white stage — click or press W / Esc to show pages'
+                }
+                title="Click or Esc to restore the page"
+              />
+            )}
+          </div>
+        </StagePointer>
+        <SpeakerNotesPanel
+          open={notesOpen}
+          slideIndex={currentIndex}
+          slideCount={slideCount}
+          notesText=""
+          onClose={onToggleNotes}
+        />
+      </div>
+    </>
+  )
+}

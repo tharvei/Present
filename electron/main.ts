@@ -30,7 +30,7 @@ import {
   googleConfigPath,
   revealGoogleConfigFolder,
 } from './google-oauth'
-import { assertReadablePptxPath } from './safe-path'
+import { assertReadablePresentationPath } from './safe-path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -303,7 +303,11 @@ async function openPresentationDialog(): Promise<string | null> {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open presentation',
     properties: ['openFile'],
-    filters: [{ name: 'PowerPoint', extensions: ['pptx'] }],
+    filters: [
+      { name: 'Presentations', extensions: ['pptx', 'pdf'] },
+      { name: 'PowerPoint', extensions: ['pptx'] },
+      { name: 'PDF', extensions: ['pdf'] },
+    ],
     defaultPath: path.join(__dirname, '../samples'),
   })
   if (result.canceled || result.filePaths.length === 0) return null
@@ -348,13 +352,13 @@ ipcMain.handle('present:renderer-ready', () => {
 ipcMain.handle('present:open-dialog', async () => openPresentationDialog())
 
 ipcMain.handle('present:open-path', async (_event, filePath: string) => {
-  const safePath = await assertReadablePptxPath(filePath)
+  const safePath = await assertReadablePresentationPath(filePath)
   sendOpen(safePath)
   return safePath
 })
 
 ipcMain.handle('present:read-file', async (_event, filePath: string) => {
-  const safePath = await assertReadablePptxPath(filePath)
+  const safePath = await assertReadablePresentationPath(filePath)
   const buf = await fs.readFile(safePath)
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
   return new Uint8Array(buf)

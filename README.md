@@ -34,7 +34,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 | Action | Shortcut |
 | --- | --- |
-| Open `.pptx` | `⌘O` / `Ctrl+O` |
+| Open `.pptx` / `.pdf` | `⌘O` / `Ctrl+O` |
 | Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` |
 | Sign in with Google | Settings hamburger / Account menu (private decks; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
@@ -45,6 +45,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Freehand draw | Titlebar **Draw** — per-slide ink in slide-normalized coords; **Clear** = current slide only |
 | Cameo (camera PiP) | Titlebar **Cameo** — drag to move; allow camera when prompted |
 | Speaker notes | Titlebar **Notes** / `N` — panel under the stage for the current slide |
+| Blank black / white | Titlebar **Blank** cycles off → black → white; `B` / `W` toggle; `Esc` or click restores |
 | Theme | Settings → **System** / **Light** / **Dark** |
 | Stage engine | Settings → **Auto** / **Extend** / **Hi‑fi** (see [`docs/render-fidelity.md`](docs/render-fidelity.md)) |
 | Full screen / Window | Titlebar toggles **Full Screen** ↔ **Window**; also `F` or View menu (current display only) |
@@ -58,12 +59,12 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ## What’s working (v0.3)
 
-- Open `.pptx` from File → Open, empty-state CTA, or Recent
+- Open `.pptx` or `.pdf` (pages as slides) from File → Open, empty-state CTA, or Recent
 - **Link** — Google Slides / Drive Share URL → PPTX export; anonymous for public decks, **Google OAuth** (Desktop + PKCE) for private; see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, or force **Hi‑fi**
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
 - Collapsible filmstrip; keyboard navigation; same-display fullscreen with live **Full Screen** / **Window** label
-- **Cameo**, **Laser**, **Draw** (slide-normalized ink), **Notes** (`N`), themes
+- **Cameo**, **Laser**, **Draw** (slide-normalized ink), **Notes** (`N`), **Blank** B/W (`B`/`W`), themes
 - App icon on empty screen + Dock / packaged `build/icon.icns`
 - Render-fidelity notes: [`docs/render-fidelity.md`](docs/render-fidelity.md)
 
