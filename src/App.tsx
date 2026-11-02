@@ -47,6 +47,7 @@ type OpenDeck = {
 export default function App() {
   const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
   const [pointerEnabled, setPointerEnabled] = useState(false)
   const [cameoEnabled, setCameoEnabled] = useState(false)
   const [annotateMode, setAnnotateMode] = useState<AnnotateMode>('off')
@@ -377,6 +378,17 @@ export default function App() {
               Cameo
             </button>
           )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${notesOpen ? 'is-pressed' : ''}`}
+              onClick={() => setNotesOpen((v) => !v)}
+              aria-pressed={notesOpen}
+              title="Speaker notes for the current slide (N)"
+            >
+              Notes
+            </button>
+          )}
           <RecentMenu
             paths={recentPaths}
             disabled={!hasPresentApi || loading}
@@ -490,6 +502,8 @@ export default function App() {
             annotateClearRef={clearAnnotateRef}
             onAnnotateCanClearChange={setCanClearAnnotate}
             resolvedStageEngine={resolvedStageEngine}
+            notesOpen={notesOpen}
+            onToggleNotes={() => setNotesOpen((v) => !v)}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
               setCameoEnabled(false)
@@ -539,7 +553,9 @@ export default function App() {
                   Open Link
                 </button>
               </div>
-              <p className="empty-hint">⌘O open · ⌘⇧O Link · arrows navigate · F fullscreen</p>
+              <p className="empty-hint">
+                ⌘O open · ⌘⇧O Link · arrows navigate · N notes · F fullscreen
+              </p>
             </div>
             <p className="empty-credit">By Trygve Harvei, 2026 MIT License</p>
             <div className="empty-glow" aria-hidden />
