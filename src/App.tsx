@@ -32,6 +32,7 @@ import {
   storeTheme,
   type ThemePreference,
 } from '@/lib/theme'
+import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/blank-stage'
 import presentIcon from '@/assets/present-icon.png'
 
 function fileNameFromPath(filePath: string): string {
@@ -48,6 +49,7 @@ export default function App() {
   const [deck, setDeck] = useState<OpenDeck | null>(null)
   const [filmstripCollapsed, setFilmstripCollapsed] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
+  const [blankMode, setBlankMode] = useState<BlankStageMode>('off')
   const [pointerEnabled, setPointerEnabled] = useState(false)
   const [cameoEnabled, setCameoEnabled] = useState(false)
   const [annotateMode, setAnnotateMode] = useState<AnnotateMode>('off')
@@ -389,6 +391,17 @@ export default function App() {
               Notes
             </button>
           )}
+          {deck && (
+            <button
+              type="button"
+              className={`ghost-btn ${blankMode !== 'off' ? 'is-pressed' : ''}`}
+              onClick={() => setBlankMode((mode) => cycleBlankStage(mode))}
+              aria-pressed={blankMode !== 'off'}
+              title="Blank the stage black → white → off (B / W)"
+            >
+              {blankStageLabel(blankMode)}
+            </button>
+          )}
           <RecentMenu
             paths={recentPaths}
             disabled={!hasPresentApi || loading}
@@ -504,6 +517,8 @@ export default function App() {
             resolvedStageEngine={resolvedStageEngine}
             notesOpen={notesOpen}
             onToggleNotes={() => setNotesOpen((v) => !v)}
+            blankMode={blankMode}
+            onBlankModeChange={setBlankMode}
             onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
             onCameoDenied={(message) => {
               setCameoEnabled(false)
@@ -554,7 +569,7 @@ export default function App() {
                 </button>
               </div>
               <p className="empty-hint">
-                ⌘O open · ⌘⇧O Link · arrows navigate · N notes · F fullscreen
+                ⌘O open · ⌘⇧O Link · arrows · N notes · B/W blank · F fullscreen
               </p>
             </div>
             <p className="empty-credit">By Trygve Harvei, 2026 MIT License</p>

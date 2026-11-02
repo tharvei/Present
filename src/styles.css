@@ -634,6 +634,23 @@ button {
   max-height: 100%;
 }
 
+.stage-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.stage-blank.is-black {
+  background: #000;
+}
+
+.stage-blank.is-white {
+  background: #fff;
+}
+
 .stage-loading {
   display: grid;
   place-items: center;

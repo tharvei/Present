@@ -13,6 +13,7 @@ import { SpeakerNotesPanel } from './SpeakerNotesPanel'
 import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
+import type { BlankStageMode } from '@/lib/blank-stage'
 import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 type Props = {
@@ -31,6 +32,8 @@ type Props = {
   resolvedStageEngine: ResolvedStageEngine
   notesOpen: boolean
   onToggleNotes: () => void
+  blankMode: BlankStageMode
+  onBlankModeChange: (mode: BlankStageMode) => void
   onToggleFilmstrip: () => void
   onCameoDenied?: (message: string) => void
   onParsed?: (presentation: ParsedPresentation) => void
@@ -51,6 +54,8 @@ export function DeckWorkspace({
   resolvedStageEngine,
   notesOpen,
   onToggleNotes,
+  blankMode,
+  onBlankModeChange,
   onToggleFilmstrip,
   onCameoDenied,
   onParsed,
@@ -146,6 +151,15 @@ export function DeckWorkspace({
       } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         onToggleNotes()
+      } else if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onBlankModeChange(blankMode === 'black' ? 'off' : 'black')
+      } else if ((e.key === 'w' || e.key === 'W') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        onBlankModeChange(blankMode === 'white' ? 'off' : 'white')
+      } else if (e.key === 'Escape' && blankMode !== 'off') {
+        e.preventDefault()
+        onBlankModeChange('off')
       } else if (e.key === '\\' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault()
         onToggleFilmstrip()
@@ -154,7 +168,15 @@ export function DeckWorkspace({
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [viewer.controller, slideCount, onToggleFilmstrip, onToggleNotes, useHiFi])
+  }, [
+    viewer.controller,
+    slideCount,
+    onToggleFilmstrip,
+    onToggleNotes,
+    blankMode,
+    onBlankModeChange,
+    useHiFi,
+  ])
 
   useEffect(() => {
     const node = stageRef.current
@@ -274,6 +296,19 @@ export function DeckWorkspace({
               }}
             />
             <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
+            {blankMode !== 'off' && (
+              <button
+                type="button"
+                className={`stage-blank is-${blankMode}`}
+                onClick={() => onBlankModeChange('off')}
+                aria-label={
+                  blankMode === 'black'
+                    ? 'Blank black stage — click or press B / Esc to show slides'
+                    : 'Blank white stage — click or press W / Esc to show slides'
+                }
+                title="Click or Esc to restore the slide"
+              />
+            )}
           </div>
         </StagePointer>
         <SpeakerNotesPanel
