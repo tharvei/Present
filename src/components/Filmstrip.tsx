@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { PptxSlideThumbnailItem } from '@extend-ai/react-pptx'
+import { FilmstripItemButton } from './FilmstripItemButton'
 import { ensureFilmstripItemVisible } from '@/lib/filmstrip-scroll'
 
 type Props = {
@@ -51,19 +52,16 @@ export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
         {thumbnails.map((thumbnail) => {
           const active = thumbnail.slideIndex === currentIndex
           return (
-            <button
+            <FilmstripItemButton
               key={thumbnail.slideIndex}
-              type="button"
-              role="listitem"
-              data-slide-index={thumbnail.slideIndex}
-              ref={(node) => {
+              index={thumbnail.slideIndex}
+              active={active}
+              label={`Go to slide ${thumbnail.slideNumber}`}
+              onSelect={onSelect}
+              buttonRef={(node) => {
                 if (node) itemRefs.current.set(thumbnail.slideIndex, node)
                 else itemRefs.current.delete(thumbnail.slideIndex)
               }}
-              className={`filmstrip-item ${active ? 'is-active' : ''}`}
-              onClick={() => onSelect(thumbnail.slideIndex)}
-              aria-current={active ? 'true' : undefined}
-              aria-label={`Go to slide ${thumbnail.slideNumber}`}
             >
               <span className="filmstrip-index">{thumbnail.slideNumber}</span>
               <div
@@ -93,7 +91,7 @@ export function Filmstrip({ thumbnails, currentIndex, onSelect }: Props) {
                   </span>
                 )}
               </div>
-            </button>
+            </FilmstripItemButton>
           )
         })}
       </div>
