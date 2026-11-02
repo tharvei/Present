@@ -36,6 +36,7 @@ import {
   rememberOpenDirectoryFromFile,
 } from './last-open-dir'
 import { assertReadablePresentationPath } from './safe-path'
+import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -502,8 +503,8 @@ ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => 
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
     throw new Error('Missing PPTX bytes for LibreOffice conversion.')
   }
-  // Hard cap — matches presentation path limit.
-  if (bytes.byteLength > 512 * 1024 * 1024) {
+  // Hard cap — matches presentation path / Extend parse limit.
+  if (bytes.byteLength > MAX_PRESENTATION_BYTES) {
     throw new Error('Presentation is too large to rasterize.')
   }
   return convertPptxToPdf(bytes)

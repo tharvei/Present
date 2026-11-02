@@ -19,6 +19,7 @@ import {
   computeFilmstripWindow,
   type FilmstripRenderWindow,
 } from '@/lib/filmstrip-window'
+import { MAX_PRESENTATION_BYTES } from '@/lib/presentation-limits'
 import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 type Props = {
@@ -228,6 +229,8 @@ export function DeckWorkspace({
                 showThumbnails={false}
                 showNotes={false}
                 showSlideLabels={false}
+                // Extend defaults to 100 MiB; align with Present's 512 MiB open cap.
+                parseOptions={{ maxInputBytes: MAX_PRESENTATION_BYTES }}
                 className="pptx-stage-viewer"
                 viewportClassName="pptx-stage-viewport"
                 onReady={() => {
