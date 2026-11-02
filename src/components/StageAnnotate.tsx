@@ -64,7 +64,8 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
     }
 
     const paint = () => {
-      const ctx = canvas.getContext('2d')
+      // Explicit alpha so the overlay clears to transparent over PDF/PPTX bitmaps.
+      const ctx = canvas.getContext('2d', { alpha: true })
       if (!ctx) return
       const dpr = window.devicePixelRatio || 1
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

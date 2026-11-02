@@ -8,6 +8,7 @@ import { StageAnnotate } from './StageAnnotate'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
+import { ensureFilmstripItemVisible } from '@/lib/filmstrip-scroll'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -60,6 +61,7 @@ export function PdfDeckWorkspace({
 }: Props) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const filmstripItemRefs = useRef(new Map<number, HTMLButtonElement>())
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
@@ -192,6 +194,15 @@ export function PdfDeckWorkspace({
   }, [doc, filmstripCollapsed])
 
   useEffect(() => {
+    const active = filmstripItemRefs.current.get(currentIndex)
+    if (!active || filmstripCollapsed) return
+    const reveal = () => ensureFilmstripItemVisible(active)
+    reveal()
+    const frame = requestAnimationFrame(reveal)
+    return () => cancelAnimationFrame(frame)
+  }, [currentIndex, filmstripCollapsed, thumbs.length])
+
+  useEffect(() => {
     function isEditableTarget(target: EventTarget | null): boolean {
       if (!(target instanceof HTMLElement)) return false
       if (target.isContentEditable) return true
@@ -251,14 +262,21 @@ export function PdfDeckWorkspace({
               {slideCount > 0 ? `${currentIndex + 1} / ${slideCount}` : '…'}
             </span>
           </div>
-          <div className="filmstrip-scroller">
+          <div className="filmstrip-scroller" role="list">
             {thumbs.map((thumb) => (
               <button
                 key={thumb.index}
                 type="button"
+                role="listitem"
+                data-slide-index={thumb.index}
+                ref={(node) => {
+                  if (node) filmstripItemRefs.current.set(thumb.index, node)
+                  else filmstripItemRefs.current.delete(thumb.index)
+                }}
                 className={`filmstrip-item ${thumb.index === currentIndex ? 'is-active' : ''}`}
                 onClick={() => setCurrentIndex(thumb.index)}
                 aria-current={thumb.index === currentIndex ? 'true' : undefined}
+                aria-label={`Go to page ${thumb.index + 1}`}
               >
                 <span className="filmstrip-index">{thumb.index + 1}</span>
                 <span className="filmstrip-thumb">
@@ -284,27 +302,29 @@ export function PdfDeckWorkspace({
           aria-label={`${fileName} — page ${currentIndex + 1}`}
         >
           <div className="stage-frame stage-frame--oss stage-frame--pdf" ref={stageRef}>
-            <div className="pdf-stage-surface">
-              <canvas ref={canvasRef} className="pdf-stage-canvas" />
+            <div className="stage-stack stage-stack--pdf">
+              <div className="pdf-stage-surface">
+                <canvas ref={canvasRef} className="pdf-stage-canvas" />
+              </div>
+              <StageAnnotate
+                mode={annotateMode}
+                color={annotateColor}
+                width={annotateWidth}
+                slideIndex={currentIndex}
+                strokes={annotateStrokes}
+                onStrokesChange={(strokes) => {
+                  setInkBySlide((prev) => {
+                    if (strokes.length === 0) {
+                      if (!(currentIndex in prev)) return prev
+                      const next = { ...prev }
+                      delete next[currentIndex]
+                      return next
+                    }
+                    return { ...prev, [currentIndex]: strokes }
+                  })
+                }}
+              />
             </div>
-            <StageAnnotate
-              mode={annotateMode}
-              color={annotateColor}
-              width={annotateWidth}
-              slideIndex={currentIndex}
-              strokes={annotateStrokes}
-              onStrokesChange={(strokes) => {
-                setInkBySlide((prev) => {
-                  if (strokes.length === 0) {
-                    if (!(currentIndex in prev)) return prev
-                    const next = { ...prev }
-                    delete next[currentIndex]
-                    return next
-                  }
-                  return { ...prev, [currentIndex]: strokes }
-                })
-              }}
-            />
             <CameoSlot enabled={cameoEnabled} onDenied={onCameoDenied} />
             {blankMode !== 'off' && (
               <button
