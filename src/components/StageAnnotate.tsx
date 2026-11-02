@@ -39,16 +39,21 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
   const activePointer = useRef<number | null>(null)
   const rafRef = useRef(0)
   const slideRectRef = useRef<SlideContentRect | null>(null)
+  const slideIndexRef = useRef(slideIndex)
+  /** Slide the in-progress stroke belongs to — commit even if index races. */
+  const draftSlideRef = useRef<number | null>(null)
 
   strokesRef.current = strokes
   colorRef.current = color
   widthRef.current = width
   modeRef.current = mode
+  slideIndexRef.current = slideIndex
 
   // Laser is ephemeral; abandon in-progress draw when the slide changes.
   useEffect(() => {
     laserTrailRef.current = []
     draftRef.current = null
+    draftSlideRef.current = null
     activePointer.current = null
   }, [slideIndex])
 
@@ -64,7 +69,8 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
     }
 
     const paint = () => {
-      const ctx = canvas.getContext('2d')
+      // Explicit alpha so the overlay clears to transparent over PDF/PPTX bitmaps.
+      const ctx = canvas.getContext('2d', { alpha: true })
       if (!ctx) return
       const dpr = window.devicePixelRatio || 1
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -171,6 +177,7 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
     if (!pt) return
     e.currentTarget.setPointerCapture(e.pointerId)
     activePointer.current = e.pointerId
+    draftSlideRef.current = slideIndexRef.current
     draftRef.current = {
       id: newStrokeId(),
       points: [pt],
@@ -203,8 +210,11 @@ export function StageAnnotate({ mode, color, width, slideIndex, strokes, onStrok
       // ignore
     }
     const draft = draftRef.current
+    const draftSlide = draftSlideRef.current
     draftRef.current = null
-    if (draft && draft.points.length > 0) {
+    draftSlideRef.current = null
+    // Drop the stroke if the slide moved mid-drag (nav during draw).
+    if (draft && draft.points.length > 0 && draftSlide === slideIndexRef.current) {
       onStrokesChange([...strokesRef.current, draft])
     }
   }

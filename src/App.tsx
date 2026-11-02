@@ -401,7 +401,11 @@ export default function App() {
             <button
               type="button"
               className={`ghost-btn ${annotateMode === 'laser' ? 'is-pressed' : ''}`}
-              onClick={() => setAnnotateTool('laser')}
+              onClick={(e) => {
+                setAnnotateTool('laser')
+                // Blur so a following Space advances the deck instead of toggling Laser.
+                e.currentTarget.blur()
+              }}
               aria-pressed={annotateMode === 'laser'}
               title="Laser pointer on the stage"
             >
@@ -412,7 +416,12 @@ export default function App() {
             <button
               type="button"
               className={`ghost-btn ${annotateMode === 'draw' ? 'is-pressed' : ''}`}
-              onClick={() => setAnnotateTool('draw')}
+              onClick={(e) => {
+                setAnnotateTool('draw')
+                // Blur so Space after enabling Draw does not toggle the tool / feel
+                // like the slide jumped when AnnotateControls remount and resize.
+                e.currentTarget.blur()
+              }}
               aria-pressed={annotateMode === 'draw'}
               title="Freehand draw on the stage"
             >
