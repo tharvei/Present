@@ -9,6 +9,7 @@ import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
 import { ensureFilmstripItemVisible } from '@/lib/filmstrip-scroll'
+import { shouldIgnoreStageNavKey } from '@/lib/stage-keys'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -62,6 +63,9 @@ export function PdfDeckWorkspace({
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const filmstripItemRefs = useRef(new Map<number, HTMLButtonElement>())
+  /** Monotonic paint generation — drop stale async pdf.js renders. */
+  const paintGenRef = useRef(0)
+  const indexRef = useRef(0)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [slideCount, setSlideCount] = useState(0)
@@ -69,12 +73,14 @@ export function PdfDeckWorkspace({
   const [inkBySlide, setInkBySlide] = useState<Record<number, AnnotateStroke[]>>({})
   const pointerActive = pointerEnabled && annotateMode === 'off'
   const annotateStrokes = inkBySlide[currentIndex] ?? []
+  indexRef.current = currentIndex
 
   annotateClearRef.current = () => {
+    const slide = indexRef.current
     setInkBySlide((prev) => {
-      if (!(currentIndex in prev)) return prev
+      if (!(slide in prev)) return prev
       const next = { ...prev }
-      delete next[currentIndex]
+      delete next[slide]
       return next
     })
   }
@@ -86,6 +92,15 @@ export function PdfDeckWorkspace({
   useEffect(() => {
     return () => onAnnotateCanClearChange(false)
   }, [onAnnotateCanClearChange])
+
+  // Stable callbacks — App passes inline lambdas; putting them in effect deps
+  // reloaded the PDF and reset currentIndex to 0 whenever Draw/Laser toggled.
+  const reportReady = useEffectEvent((pages: number) => {
+    onReady?.(pages)
+  })
+  const reportError = useEffectEvent((message: string) => {
+    onError?.(message)
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -101,6 +116,7 @@ export function PdfDeckWorkspace({
         setDoc(loaded)
         setSlideCount(loaded.numPages)
         setCurrentIndex(0)
+        setInkBySlide({})
         setThumbs(
           Array.from({ length: loaded.numPages }, (_, index) => ({
             index,
@@ -108,56 +124,86 @@ export function PdfDeckWorkspace({
             status: 'loading' as const,
           })),
         )
-        onReady?.(loaded.numPages)
+        reportReady(loaded.numPages)
       } catch (err) {
-        onError?.(err instanceof Error ? err.message : 'Failed to open PDF.')
+        reportError(err instanceof Error ? err.message : 'Failed to open PDF.')
       }
     })()
     return () => {
       cancelled = true
       void loaded?.destroy()
     }
-  }, [source, onError, onReady])
+  }, [source])
 
   const paintPage = useEffectEvent(async (pageIndex: number) => {
     const pdf = doc
     const canvas = canvasRef.current
     const frame = stageRef.current
     if (!pdf || !canvas || !frame) return
-    const page = await pdf.getPage(pageIndex + 1)
-    const base = page.getViewport({ scale: 1 })
-    const stageW = Math.max(1, frame.clientWidth)
-    const stageH = Math.max(1, frame.clientHeight)
-    const scale = Math.min(stageW / base.width, stageH / base.height)
-    const viewport = page.getViewport({ scale: Math.max(0.1, scale) })
-    const outputScale = Math.min(2, window.devicePixelRatio || 1)
-    canvas.width = Math.floor(viewport.width * outputScale)
-    canvas.height = Math.floor(viewport.height * outputScale)
-    canvas.style.width = `${viewport.width}px`
-    canvas.style.height = `${viewport.height}px`
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.setTransform(outputScale, 0, 0, outputScale, 0, 0)
-    ctx.clearRect(0, 0, viewport.width, viewport.height)
-    await page.render({ canvasContext: ctx, viewport, canvas }).promise
+
+    // Bump generation first so overlapping paints (nav + Draw toolbar resize)
+    // never clear the visible canvas and then lose the race → black / wrong page.
+    const gen = ++paintGenRef.current
+    try {
+      const page = await pdf.getPage(pageIndex + 1)
+      if (gen !== paintGenRef.current) return
+
+      const base = page.getViewport({ scale: 1 })
+      const stageW = Math.max(1, frame.clientWidth)
+      const stageH = Math.max(1, frame.clientHeight)
+      const scale = Math.min(stageW / base.width, stageH / base.height)
+      const viewport = page.getViewport({ scale: Math.max(0.1, scale) })
+      const outputScale = Math.min(2, window.devicePixelRatio || 1)
+      const cssW = viewport.width
+      const cssH = viewport.height
+      const bufW = Math.floor(cssW * outputScale)
+      const bufH = Math.floor(cssH * outputScale)
+
+      // Rasterize off-screen, then blit — resizing the live canvas clears it to
+      // transparent and the stage matte reads as an intermittent black page.
+      const offscreen = document.createElement('canvas')
+      offscreen.width = bufW
+      offscreen.height = bufH
+      const offCtx = offscreen.getContext('2d')
+      if (!offCtx) return
+      offCtx.setTransform(outputScale, 0, 0, outputScale, 0, 0)
+      await page.render({ canvasContext: offCtx, viewport, canvas: offscreen }).promise
+      if (gen !== paintGenRef.current) return
+      // Index may have moved while we rendered; never paste a stale page.
+      if (pageIndex !== indexRef.current) return
+
+      canvas.width = bufW
+      canvas.height = bufH
+      canvas.style.width = `${cssW}px`
+      canvas.style.height = `${cssH}px`
+      const ctx = canvas.getContext('2d', { alpha: false })
+      if (!ctx) return
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, bufW, bufH)
+      ctx.drawImage(offscreen, 0, 0)
+    } catch (err) {
+      if (gen !== paintGenRef.current) return
+      throw err
+    }
   })
 
   useEffect(() => {
     if (!doc) return
     void paintPage(currentIndex).catch((err) => {
-      onError?.(err instanceof Error ? err.message : 'Failed to render PDF page.')
+      reportError(err instanceof Error ? err.message : 'Failed to render PDF page.')
     })
-  }, [doc, currentIndex, onError])
+  }, [doc, currentIndex])
 
   useEffect(() => {
     const node = stageRef.current
     if (!node || !doc) return
+    // Stable observer — do not rebuild on every slide (reconnect races paints).
     const observer = new ResizeObserver(() => {
-      void paintPage(currentIndex).catch(() => undefined)
+      void paintPage(indexRef.current).catch(() => undefined)
     })
     observer.observe(node)
     return () => observer.disconnect()
-  }, [doc, currentIndex])
+  }, [doc])
 
   // Lazy filmstrip thumbs
   useEffect(() => {
@@ -203,15 +249,8 @@ export function PdfDeckWorkspace({
   }, [currentIndex, filmstripCollapsed, thumbs.length])
 
   useEffect(() => {
-    function isEditableTarget(target: EventTarget | null): boolean {
-      if (!(target instanceof HTMLElement)) return false
-      if (target.isContentEditable) return true
-      const tag = target.tagName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-    }
-
     function onKey(e: KeyboardEvent) {
-      if (isEditableTarget(e.target)) return
+      if (shouldIgnoreStageNavKey(e)) return
       if (
         e.key === 'ArrowRight' ||
         e.key === 'ArrowDown' ||
@@ -313,14 +352,17 @@ export function PdfDeckWorkspace({
                 slideIndex={currentIndex}
                 strokes={annotateStrokes}
                 onStrokesChange={(strokes) => {
+                  // Pin ink to the slide index at commit time (ref), not a
+                  // stale render closure — Draw enable/resize must not migrate strokes.
+                  const slide = indexRef.current
                   setInkBySlide((prev) => {
                     if (strokes.length === 0) {
-                      if (!(currentIndex in prev)) return prev
+                      if (!(slide in prev)) return prev
                       const next = { ...prev }
-                      delete next[currentIndex]
+                      delete next[slide]
                       return next
                     }
-                    return { ...prev, [currentIndex]: strokes }
+                    return { ...prev, [slide]: strokes }
                   })
                 }}
               />

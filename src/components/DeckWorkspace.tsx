@@ -11,6 +11,7 @@ import { Filmstrip } from './Filmstrip'
 import { HiFiStage } from './HiFiStage'
 import { SpeakerNotesPanel } from './SpeakerNotesPanel'
 import { StageAnnotate } from './StageAnnotate'
+import { shouldIgnoreStageNavKey } from '@/lib/stage-keys'
 import { StagePointer } from './StagePointer'
 import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
@@ -109,15 +110,8 @@ export function DeckWorkspace({
   })
 
   useEffect(() => {
-    function isEditableTarget(target: EventTarget | null): boolean {
-      if (!(target instanceof HTMLElement)) return false
-      if (target.isContentEditable) return true
-      const tag = target.tagName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-    }
-
     function onKey(e: KeyboardEvent) {
-      if (isEditableTarget(e.target)) return
+      if (shouldIgnoreStageNavKey(e)) return
 
       if (
         e.key === 'ArrowRight' ||

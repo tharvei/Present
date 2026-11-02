@@ -667,7 +667,8 @@ button {
   max-width: 100%;
   max-height: 100%;
   box-shadow: none;
-  background: transparent;
+  /* Opaque paper while the next page blits — avoids stage-matte flash-as-black. */
+  background: #fff;
 }
 
 .stage-blank {
