@@ -85,7 +85,10 @@ export async function ensureGoogleClientConfigTemplate(): Promise<{
     clientId: 'YOUR_CLIENT_ID.apps.googleusercontent.com',
     clientSecret: 'YOUR_CLIENT_SECRET',
   }
-  await fs.writeFile(file, `${JSON.stringify(stub, null, 2)}\n`, 'utf8')
+  await fs.writeFile(file, `${JSON.stringify(stub, null, 2)}\n`, {
+    encoding: 'utf8',
+    mode: 0o600,
+  })
   return { configPath: file, created: true }
 }
 
@@ -120,6 +123,8 @@ async function loadClientConfig(): Promise<ClientConfig | null> {
     const clientId = (raw.clientId || raw.client_id || '').trim()
     if (!clientId) return null
     const clientSecret = (raw.clientSecret || raw.client_secret || '').trim() || undefined
+    // Best-effort: keep OAuth client JSON owner-readable only.
+    await fs.chmod(file, 0o600).catch(() => undefined)
     return { clientId, clientSecret }
   } catch {
     return null
@@ -152,7 +157,9 @@ async function saveTokens(tokens: TokenSet): Promise<void> {
     console.warn('[present] safeStorage unavailable; Google tokens kept in memory only')
     return
   }
-  await fs.writeFile(tokenVaultPath(), safeStorage.encryptString(JSON.stringify(tokens)))
+  await fs.writeFile(tokenVaultPath(), safeStorage.encryptString(JSON.stringify(tokens)), {
+    mode: 0o600,
+  })
 }
 
 export async function clearGoogleTokens(): Promise<void> {
@@ -178,11 +185,22 @@ function pkcePair(): { verifier: string; challenge: string } {
   return { verifier, challenge }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 function htmlPage(title: string, body: string): string {
-  return `<!doctype html><meta charset="utf-8"/><title>${title}</title>
+  const safeTitle = escapeHtml(title)
+  const safeBody = escapeHtml(body)
+  return `<!doctype html><meta charset="utf-8"/><title>${safeTitle}</title>
   <body style="font-family:system-ui;padding:2rem;background:#111;color:#f3ebe1">
-  <h1 style="font-size:1.2rem">${title}</h1>
-  <p>${body}</p>
+  <h1 style="font-size:1.2rem">${safeTitle}</h1>
+  <p>${safeBody}</p>
   <p style="opacity:.7">You can close this tab and return to Present.</p>
   </body>`
 }

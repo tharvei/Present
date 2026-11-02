@@ -73,14 +73,13 @@ export default defineConfig({
       main: {
         entry: 'electron/main.ts',
         onstart({ startup }) {
-          // Keep Electron discoverable for local debugging / automation.
-          void startup([
-            '.',
-            '--no-sandbox',
-            '--remote-debugging-port=9222',
-            '--remote-allow-origins=*',
-            '--enable-logging',
-          ])
+          // Dev Chromium flags are opt-in — open remote debugging is a local attack surface.
+          const args = ['.', '--enable-logging']
+          if (process.env.PRESENT_NO_SANDBOX === '1') args.push('--no-sandbox')
+          if (process.env.PRESENT_REMOTE_DEBUG === '1') {
+            args.push('--remote-debugging-port=9222', '--remote-allow-origins=*')
+          }
+          void startup(args)
         },
       },
       preload: {
