@@ -5,7 +5,6 @@ import { GoogleSlidesDialog } from './components/GoogleSlidesDialog'
 import { RecentMenu } from './components/RecentMenu'
 import { SettingsMenu } from './components/SettingsMenu'
 import { SidebarLayoutIcon } from './components/SidebarLayoutIcon'
-import type { GoogleAuthStatus } from '../electron/preload'
 import {
   DEFAULT_ANNOTATE_COLOR,
   DEFAULT_ANNOTATE_WIDTH,
@@ -69,8 +68,6 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [engineReady, setEngineReady] = useState(false)
   const [slidesDialogOpen, setSlidesDialogOpen] = useState(false)
-  const [googleAuth, setGoogleAuth] = useState<GoogleAuthStatus | null>(null)
-  const [googleAuthBusy, setGoogleAuthBusy] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [themePreference, setThemePreference] = useState<ThemePreference>(() => readStoredTheme())
   const [recentPaths, setRecentPaths] = useState<string[]>(() => readRecentPaths())
@@ -80,41 +77,6 @@ export default function App() {
   const [rasterBusy, setRasterBusy] = useState(false)
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
   const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
-
-  async function refreshGoogleAuth() {
-    if (!window.present?.googleAuthStatus) return
-    try {
-      setGoogleAuth(await window.present.googleAuthStatus())
-    } catch {
-      // ignore
-    }
-  }
-
-  async function onGoogleSignIn() {
-    if (!window.present?.googleSignIn) return
-    setGoogleAuthBusy(true)
-    setError(null)
-    try {
-      setGoogleAuth(await window.present.googleSignIn())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed.')
-      await refreshGoogleAuth()
-    } finally {
-      setGoogleAuthBusy(false)
-    }
-  }
-
-  async function onGoogleSignOut() {
-    if (!window.present?.googleSignOut) return
-    setGoogleAuthBusy(true)
-    try {
-      setGoogleAuth(await window.present.googleSignOut())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-out failed.')
-    } finally {
-      setGoogleAuthBusy(false)
-    }
-  }
 
   useEffect(() => {
     storeStageEnginePreference(stageEnginePreference)
@@ -342,7 +304,6 @@ export default function App() {
     void window.present.ready().then((queued) => {
       if (queued) onFileOpened(queued)
     })
-    void refreshGoogleAuth()
     void window.present.isFullscreen().then(setFullscreen).catch(() => undefined)
 
     return () => {
@@ -525,32 +486,6 @@ export default function App() {
             sofficeAvailable={sofficeAvailable}
             sofficeHint={sofficeHint}
             showAnnotateTools={Boolean(deck)}
-            googleAuth={googleAuth}
-            googleAuthBusy={googleAuthBusy}
-            onGoogleSignIn={() => {
-              void onGoogleSignIn()
-            }}
-            onGoogleSignOut={() => {
-              void onGoogleSignOut()
-            }}
-            onGoogleCopyConfigPath={() => {
-              void window.present?.googleCopyConfigPath?.().catch((err) => {
-                setError(err instanceof Error ? err.message : 'Could not copy path.')
-              })
-            }}
-            onGoogleRevealConfig={() => {
-              void (async () => {
-                try {
-                  await window.present?.googleRevealConfig?.()
-                  await refreshGoogleAuth()
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Could not open config folder.')
-                }
-              })()
-            }}
-            onGoogleRecheck={() => {
-              void refreshGoogleAuth()
-            }}
           />
         </div>
       </header>

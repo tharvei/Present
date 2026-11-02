@@ -28,10 +28,10 @@
 - Auto: per-deck OOXML connector scan (`src/lib/connector-heaviness.ts`); sticky for the open deck
 - LibreOffice/`soffice` **Raster** stage (Settings) when installed — PPTX→PDF cache
 
-## Google Slides (shipped baseline)
+## Google Slides (v0.3.0)
 
-- Share URL → anonymous PPTX export, then OAuth Drive `files.export` for private decks
-- Desktop OAuth + PKCE loopback; tokens in Electron `safeStorage` (`electron/google-oauth.ts`)
+- Share URL → **anyone-with-link** anonymous PPTX export only (Google OAuth / Sign in removed for this release)
+- Private decks: download PPTX in Slides, or set Share → Anyone with the link
 - Same presenter chrome after load (filmstrip / Pointer / Cameo / Laser / Draw)
 - Docs: [`docs/google-slides.md`](./google-slides.md)
 

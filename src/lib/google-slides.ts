@@ -1,7 +1,7 @@
 /**
- * Google Slides → PPTX via Google's export URL (no OAuth).
- * Works when the deck is reachable without sign-in (public / anyone-with-link).
- * See docs/google-slides.md for private decks and a future OAuth path.
+ * Google Slides → PPTX via Google's anonymous export URL.
+ * Works for public / anyone-with-link decks (v0.3.0 — no Google OAuth).
+ * See docs/google-slides.md.
  */
 
 export type GoogleSlidesRef = {
@@ -122,4 +122,4 @@ export function isPptxZip(bytes: Uint8Array): boolean {
 
 /** Shared copy when Google refuses anonymous export (restricted / not shared). */
 export const GOOGLE_SLIDES_SHARE_HINT =
-  'This deck is not shared for anonymous download. Sign in with Google (Settings), set Share → “Anyone with the link” (Viewer), or File → Download → Microsoft PowerPoint (.pptx) and Open the file. See docs/google-slides.md.'
+  'This deck is not shared for anonymous download. In Google Slides use Share → “Anyone with the link” (Viewer), or File → Download → Microsoft PowerPoint (.pptx) and Open the file in Present. See docs/google-slides.md.'

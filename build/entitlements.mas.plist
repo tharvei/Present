@@ -8,11 +8,8 @@
     <!-- Cameo -->
     <key>com.apple.security.device.camera</key>
     <true/>
-    <!-- Google OAuth / Slides / Drive HTTPS -->
+    <!-- Google Slides anyone-with-link HTTPS export (no OAuth in v0.3.0) -->
     <key>com.apple.security.network.client</key>
-    <true/>
-    <!-- Loopback OAuth callback server (127.0.0.1) -->
-    <key>com.apple.security.network.server</key>
     <true/>
     <!-- File → Open / PDF / PPTX via NSOpenPanel -->
     <key>com.apple.security.files.user-selected.read-only</key>

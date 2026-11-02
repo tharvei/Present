@@ -7,28 +7,13 @@ export type GoogleSlidesFetchResult = {
   fileName: string
 }
 
-export type GoogleAuthStatus = {
-  configured: boolean
-  signedIn: boolean
-  email: string | null
-  safeStorageAvailable: boolean
-  configPath: string
-  hint: string | null
-}
-
 export type PresentApi = {
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
   readFile: (filePath: string) => Promise<Uint8Array>
-  /** Download Google Slides as PPTX (anonymous export, then OAuth Drive export). */
+  /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
-  googleAuthStatus: () => Promise<GoogleAuthStatus>
-  googleSignIn: () => Promise<GoogleAuthStatus>
-  googleSignOut: () => Promise<GoogleAuthStatus>
-  googleCopyConfigPath: () => Promise<string>
-  googleRevealConfig: () => Promise<string>
-  googleWriteClientTemplate: () => Promise<{ configPath: string; created: boolean }>
   /** Sync clipboard text (Edit menu paste + Slides dialog Cmd/Ctrl+V). */
   readClipboardText: () => string
   toggleFullscreen: () => Promise<boolean>
@@ -51,12 +36,6 @@ const api: PresentApi = {
   openPath: (filePath: string) => ipcRenderer.invoke('present:open-path', filePath),
   readFile: (filePath: string) => ipcRenderer.invoke('present:read-file', filePath),
   fetchGoogleSlides: (url) => ipcRenderer.invoke('present:fetch-google-slides', url),
-  googleAuthStatus: () => ipcRenderer.invoke('present:google-auth-status'),
-  googleSignIn: () => ipcRenderer.invoke('present:google-sign-in'),
-  googleSignOut: () => ipcRenderer.invoke('present:google-sign-out'),
-  googleCopyConfigPath: () => ipcRenderer.invoke('present:google-copy-config-path'),
-  googleRevealConfig: () => ipcRenderer.invoke('present:google-reveal-config'),
-  googleWriteClientTemplate: () => ipcRenderer.invoke('present:google-write-client-template'),
   readClipboardText: () => clipboard.readText(),
   toggleFullscreen: () => ipcRenderer.invoke('present:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),

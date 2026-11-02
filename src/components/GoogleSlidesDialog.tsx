@@ -48,8 +48,8 @@ export function GoogleSlidesDialog({ open, busy, onClose, onSubmit }: Props) {
         </h2>
         <p className="modal-lead">
           Paste a Google Slides Share / Drive link. Present downloads a PPTX export and opens it with
-          the same stage (filmstrip, Pointer, Cameo, Draw). Public or anyone-with-link works
-          anonymously; private decks use Settings → Sign in with Google.
+          the same stage (filmstrip, Pointer, Cameo, Draw). The deck must be{' '}
+          <strong>Anyone with the link</strong> (Viewer) — or download a PPTX and use Open.
         </p>
         <label className="modal-field">
           <span className="modal-field-label">Link</span>
