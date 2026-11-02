@@ -30,6 +30,7 @@ import {
   googleConfigPath,
   revealGoogleConfigFolder,
 } from './google-oauth'
+import { convertPptxToPdf, getSofficeStatus } from './libreoffice'
 import { assertReadablePresentationPath } from './safe-path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -483,4 +484,17 @@ ipcMain.handle('present:request-camera', async () => {
     return systemPreferences.askForMediaAccess('camera')
   }
   return true
+})
+
+ipcMain.handle('present:soffice-status', async () => getSofficeStatus())
+
+ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
+    throw new Error('Missing PPTX bytes for LibreOffice conversion.')
+  }
+  // Hard cap — matches presentation path limit.
+  if (bytes.byteLength > 512 * 1024 * 1024) {
+    throw new Error('Presentation is too large to rasterize.')
+  }
+  return convertPptxToPdf(bytes)
 })

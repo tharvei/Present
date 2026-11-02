@@ -25,7 +25,7 @@
 - Default stage: `@extend-ai/react-pptx`
 - Experimental Hi‑fi stage: `@aiden0z/pptx-renderer` (Settings → Auto / Extend / Hi‑fi)
 - Auto: per-deck OOXML connector scan (`src/lib/connector-heaviness.ts`); sticky for the open deck
-- Follow-up: optional LibreOffice/`soffice` raster export when installed
+- LibreOffice/`soffice` **Raster** stage (Settings) when installed — PPTX→PDF cache
 
 ## Google Slides (shipped baseline)
 
@@ -34,8 +34,9 @@
 - Same presenter chrome after load (filmstrip / Pointer / Cameo / Laser / Draw)
 - Docs: [`docs/google-slides.md`](./google-slides.md)
 
-## Other formats (later)
+## Other formats
 
+- **PDF** pages open as slides (`pdfjs-dist`) — same chrome as PPTX
 - Keynote: prefer additional MIT/Apache OSS viewers behind the same presenter chrome
 - Legacy `.ppt` already flows through `@extend-ai/react-pptx` when useful; widen the open dialog only when product-ready
 - File open dialog filters in `electron/main.ts`

@@ -47,7 +47,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Speaker notes | Titlebar **Notes** / `N` — panel under the stage for the current slide |
 | Blank black / white | Titlebar **Blank** cycles off → black → white; `B` / `W` toggle; `Esc` or click restores |
 | Theme | Settings → **System** / **Light** / **Dark** |
-| Stage engine | Settings → **Auto** / **Extend** / **Hi‑fi** (see [`docs/render-fidelity.md`](docs/render-fidelity.md)) |
+| Stage engine | Settings → **Auto** / **Extend** / **Hi‑fi** / **Raster** (LibreOffice; see [`docs/render-fidelity.md`](docs/render-fidelity.md)) |
 | Full screen / Window | Titlebar toggles **Full Screen** ↔ **Window**; also `F` or View menu (current display only) |
 
 ## Product principles
@@ -61,7 +61,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 - Open `.pptx` or `.pdf` (pages as slides) from File → Open, empty-state CTA, or Recent
 - **Link** — Google Slides / Drive Share URL → PPTX export; anonymous for public decks, **Google OAuth** (Desktop + PKCE) for private; see [`docs/google-slides.md`](docs/google-slides.md)
-- Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, or force **Hi‑fi**
+- Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
 - Collapsible filmstrip; keyboard navigation; same-display fullscreen with live **Full Screen** / **Window** label
 - **Cameo**, **Laser**, **Draw** (slide-normalized ink), **Notes** (`N`), **Blank** B/W (`B`/`W`), themes

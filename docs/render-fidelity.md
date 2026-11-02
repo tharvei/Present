@@ -30,7 +30,7 @@ they do not recover missing connector geometry.
 | --- | --- | --- | --- | --- |
 | **A. Stay on Extend** | MIT | Already wired; fast Wasm; filmstrip | Connector fidelity gap on dense decks | Default |
 | **B. `@aiden0z/pptx-renderer` Hi‑fi stage** | Apache-2.0 | Browser-native HTML/SVG; explicit connector/arrow work; no native helper | Larger bundle; filmstrip still on Extend; experimental API surface | Settings → Stage engine → **Auto** / Hi‑fi |
-| **C. LibreOffice / `soffice` raster export** | MPL/LGPL suite | Near-PowerPoint static fidelity for stage bitmaps | Requires installing LibreOffice; slow export; blurry when zooming; breaks selectable text | Documented follow-up (not installed on this machine) |
+| **C. LibreOffice / `soffice` raster export** | MPL/LGPL suite | Near-PowerPoint static fidelity for stage bitmaps | Requires installing LibreOffice; slow first export; blurry when zooming; no selectable text | Settings → Stage engine → **Raster** (PPTX → PDF via soffice, then PDF page stage; cached under userData) |
 | **D. Hybrid (Hi‑fi stage + Extend thumbs, or soffice cache)** | — | Best of both | Complexity, dual parsers, cache management | Follow-up after Hi‑fi soak |
 
 ## Recommendation
@@ -40,9 +40,9 @@ they do not recover missing connector geometry.
    (`p:cxnSp` / bent|curved connector presets), then sticks on **Hi‑fi** for that
    whole deck (no per-slide thrashing).
 2. Force **Extend** or **Hi‑fi** manually anytime.
-3. **Next:** soak Auto on ABB-class decks; if still short, add optional
-   `soffice --headless --convert-to pdf` (or PNG) raster stage behind the same
-   engine picker, keeping Present on the current display/window.
+3. If Auto/Hi‑fi still falls short on a deck, choose **Raster** (LibreOffice
+   `soffice --headless --convert-to pdf`) — Present stays on the current
+   display/window; first conversion is slow, then cached.
 4. Do **not** reinvent OOXML connectors in-house while maintained Apache/MIT
    renderers exist (product preference).
 
