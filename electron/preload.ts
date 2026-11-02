@@ -7,10 +7,18 @@ export type GoogleSlidesFetchResult = {
   fileName: string
 }
 
+export type KeynoteStatus = {
+  available: boolean
+  keynoteApp: boolean
+  libreOffice: boolean
+  hint: string | null
+}
+
 export type PresentApi = {
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
+  /** Read .pptx/.pdf bytes, or convert .key → PPTX bytes. */
   readFile: (filePath: string) => Promise<Uint8Array>
   /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
@@ -21,6 +29,7 @@ export type PresentApi = {
   /** macOS camera TCC prompt (and Electron media permission). */
   requestCameraAccess: () => Promise<boolean>
   sofficeStatus: () => Promise<{ available: boolean; path: string | null; hint: string | null }>
+  keynoteStatus: () => Promise<KeynoteStatus>
   /** LibreOffice headless PPTX → PDF for Raster stage. */
   convertPptxToPdf: (bytes: Uint8Array) => Promise<Uint8Array>
   onFileOpened: (cb: (filePath: string) => void) => () => void
@@ -41,6 +50,7 @@ const api: PresentApi = {
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),
   requestCameraAccess: () => ipcRenderer.invoke('present:request-camera'),
   sofficeStatus: () => ipcRenderer.invoke('present:soffice-status'),
+  keynoteStatus: () => ipcRenderer.invoke('present:keynote-status'),
   convertPptxToPdf: (bytes) => ipcRenderer.invoke('present:convert-pptx-pdf', bytes),
   onFileOpened: (cb) => {
     const handler = (_: Electron.IpcRendererEvent, filePath: string) => cb(filePath)

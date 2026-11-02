@@ -597,7 +597,7 @@ export default function App() {
                     : loading
                       ? 'Opening…'
                       : engineReady
-                        ? 'Open .pptx / .pdf'
+                        ? 'Open .pptx / .pdf / .key'
                         : 'Preparing engine…'}
                 </button>
                 <button

@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { isKeynotePath, keynoteExportAppleScript, KEYNOTE_BUNDLE_ID } from './keynote-export'
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+describe('Keynote open support', () => {
+  it('detects .key paths case-insensitively', () => {
+    expect(isKeynotePath('/tmp/Deck.key')).toBe(true)
+    expect(isKeynotePath('/tmp/Deck.KEY')).toBe(true)
+    expect(isKeynotePath('/tmp/Deck.pptx')).toBe(false)
+  })
+
+  it('AppleScript targets the iWork Keynote bundle id (not display name)', () => {
+    const script = keynoteExportAppleScript()
+    expect(script).toContain(`tell application id "${KEYNOTE_BUNDLE_ID}"`)
+    expect(script).toContain('as Microsoft PowerPoint')
+    expect(script).not.toMatch(/tell application "Keynote"/)
+  })
+
+  it('wires .key into the open dialog, safe-path, and read-file convert path', () => {
+    const main = readFileSync(path.join(root, 'electron/main.ts'), 'utf8')
+    const safe = readFileSync(path.join(root, 'electron/safe-path.ts'), 'utf8')
+    expect(main).toMatch(/extensions:\s*\[[^\]]*key/)
+    expect(main).toMatch(/convertKeynoteToPptx/)
+    expect(main).toMatch(/present:keynote-status/)
+    expect(safe).toMatch(/\.key/)
+    expect(safe).toMatch(/isDirectory/)
+  })
+})

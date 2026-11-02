@@ -12,5 +12,8 @@
     <!-- Cameo (getUserMedia camera) -->
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Keynote .key → PPTX via AppleScript (Developer ID / direct download) -->
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
   </dict>
 </plist>
