@@ -20,6 +20,8 @@ type Props = {
   onStageEnginePreferenceChange: (engine: StageEnginePreference) => void
   resolvedStageEngine: ResolvedStageEngine
   autoReason?: string | null
+  sofficeAvailable?: boolean | null
+  sofficeHint?: string | null
   showAnnotateTools?: boolean
   googleAuth: GoogleAuthStatus | null
   googleAuthBusy?: boolean
@@ -62,6 +64,8 @@ export function SettingsMenu({
   onStageEnginePreferenceChange,
   resolvedStageEngine,
   autoReason = null,
+  sofficeAvailable = null,
+  sofficeHint = null,
   showAnnotateTools = false,
   googleAuth,
   googleAuthBusy = false,
@@ -252,15 +256,40 @@ export function SettingsMenu({
               >
                 Hi‑fi
               </button>
+              <button
+                type="button"
+                className={`theme-chip ${stageEnginePreference === 'raster' ? 'is-active' : ''}`}
+                aria-pressed={stageEnginePreference === 'raster'}
+                onClick={() => onStageEnginePreferenceChange('raster')}
+                title={
+                  sofficeAvailable
+                    ? 'LibreOffice soffice → PDF pages (near-PowerPoint static fidelity)'
+                    : sofficeHint || 'Requires LibreOffice (soffice) installed'
+                }
+              >
+                Raster
+              </button>
             </div>
             <p className="settings-hint">
-              Using <strong>{resolvedStageEngine === 'hifi' ? 'Hi‑fi' : 'Extend'}</strong>
+              Using{' '}
+              <strong>
+                {resolvedStageEngine === 'hifi'
+                  ? 'Hi‑fi'
+                  : resolvedStageEngine === 'raster'
+                    ? 'Raster'
+                    : 'Extend'}
+              </strong>
               {stageEnginePreference === 'auto'
                 ? autoReason
                   ? ` — Auto (${autoReason})`
                   : ' — Auto (scanning…)'
                 : ' — manual'}
-              . Filmstrip stays on Extend.
+              {resolvedStageEngine === 'raster'
+                ? '. LibreOffice export → PDF stage (cached).'
+                : '. Filmstrip stays on Extend for PPTX.'}
+              {stageEnginePreference === 'raster' && sofficeAvailable === false
+                ? ` ${sofficeHint ?? 'Install LibreOffice to use Raster.'}`
+                : ''}
             </p>
           </div>
         </div>
