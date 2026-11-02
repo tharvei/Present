@@ -31,6 +31,10 @@ import {
   revealGoogleConfigFolder,
 } from './google-oauth'
 import { convertPptxToPdf, getSofficeStatus } from './libreoffice'
+import {
+  readLastOpenDirectory,
+  rememberOpenDirectoryFromFile,
+} from './last-open-dir'
 import { assertReadablePresentationPath } from './safe-path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -103,6 +107,8 @@ function isAllowedRendererNavigation(url: string): boolean {
 }
 
 function sendOpen(filePath: string) {
+  // Remember folder for the next Open dialog (local files only).
+  void rememberOpenDirectoryFromFile(filePath)
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingOpenPath = filePath
     return
@@ -301,6 +307,7 @@ function buildMenu() {
 
 async function openPresentationDialog(): Promise<string | null> {
   if (!mainWindow) return null
+  const lastDir = await readLastOpenDirectory()
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open presentation',
     properties: ['openFile'],
@@ -309,12 +316,15 @@ async function openPresentationDialog(): Promise<string | null> {
       { name: 'PowerPoint', extensions: ['pptx'] },
       { name: 'PDF', extensions: ['pdf'] },
     ],
-    defaultPath: path.join(__dirname, '../samples'),
+    // First launch / missing folder → omit defaultPath (OS default).
+    ...(lastDir ? { defaultPath: lastDir } : {}),
   })
   if (result.canceled || result.filePaths.length === 0) return null
+  const chosen = result.filePaths[0]
+  void rememberOpenDirectoryFromFile(chosen)
   // Return the path only — the titlebar Open handler loads it from the invoke
   // result. Menu / ⌘O callers broadcast via sendOpen after this resolves.
-  return result.filePaths[0]
+  return chosen
 }
 
 app.whenReady().then(() => {
