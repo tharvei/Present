@@ -30,6 +30,7 @@ import {
   googleConfigPath,
   revealGoogleConfigFolder,
 } from './google-oauth'
+import { assertReadablePptxPath } from './safe-path'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -84,6 +85,22 @@ function applyDockIcon() {
   }
 }
 
+function isAllowedRendererNavigation(url: string): boolean {
+  const devServer = process.env.VITE_DEV_SERVER_URL
+  if (devServer && (url === devServer || url.startsWith(`${devServer}/`))) return true
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'file:') return false
+    const dist = process.env.DIST
+    if (!dist) return false
+    const filePath = fileURLToPath(parsed)
+    const rel = path.relative(path.resolve(dist), filePath)
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+  } catch {
+    return false
+  }
+}
+
 function sendOpen(filePath: string) {
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingOpenPath = filePath
@@ -115,8 +132,18 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
+      webSecurity: true,
     },
+  })
+
+  // Deny popups / unexpected navigations (defense in depth if renderer is compromised).
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedRendererNavigation(url)) event.preventDefault()
+  })
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault()
   })
 
   mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
@@ -286,10 +313,16 @@ async function openPresentationDialog(): Promise<string | null> {
 }
 
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'media')
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+    const fromOurWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents)
+    callback(fromOurWindow && permission === 'media')
   })
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media')
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => {
+    const fromOurWindow = Boolean(
+      mainWindow && !mainWindow.isDestroyed() && wc && wc === mainWindow.webContents,
+    )
+    return fromOurWindow && permission === 'media'
+  })
 
   applyDockIcon()
   buildMenu()
@@ -315,19 +348,14 @@ ipcMain.handle('present:renderer-ready', () => {
 ipcMain.handle('present:open-dialog', async () => openPresentationDialog())
 
 ipcMain.handle('present:open-path', async (_event, filePath: string) => {
-  if (typeof filePath !== 'string' || filePath.length === 0) {
-    throw new Error('Missing file path.')
-  }
-  await fs.access(filePath)
-  sendOpen(filePath)
-  return filePath
+  const safePath = await assertReadablePptxPath(filePath)
+  sendOpen(safePath)
+  return safePath
 })
 
 ipcMain.handle('present:read-file', async (_event, filePath: string) => {
-  if (typeof filePath !== 'string' || filePath.length === 0) {
-    throw new Error('Missing file path.')
-  }
-  const buf = await fs.readFile(filePath)
+  const safePath = await assertReadablePptxPath(filePath)
+  const buf = await fs.readFile(safePath)
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
   return new Uint8Array(buf)
 })

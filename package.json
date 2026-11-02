@@ -1,6 +1,6 @@
 {
   "name": "present",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Full-window PowerPoint presenter — stay present, stay on this screen.",
   "main": "dist-electron/main.js",
   "author": "Trygve Harvei",
