@@ -6,6 +6,7 @@
 - Types / layout persistence: `src/lib/cameo.ts`
 - Camera: `getUserMedia` in the renderer; macOS TCC via `present:request-camera`
 - Overlay stays on the current window/display and does not affect fit-page stage fill
+- Keyboard snaps: `<` bottom-left, `>` default bottom-right (while Cameo is on)
 - Later: resize handle, device picker, optional un-mirrored mode in Settings
 
 ## Laser / drawing (shipped baseline)

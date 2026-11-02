@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
+  cameoBottomLeft,
+  cameoBottomRight,
   clampCameoPosition,
   readCameoLayout,
   storeCameoLayout,
@@ -99,6 +101,34 @@ export function CameoSlot({ enabled, onDenied }: Props) {
     }
   }, [config.enabled])
 
+  // `<` → bottom-left, `>` → default bottom-right (only while Cameo is showing).
+  useEffect(() => {
+    if (!enabled) return
+
+    function isEditableTarget(target: EventTarget | null): boolean {
+      if (!(target instanceof HTMLElement)) return false
+      if (target.isContentEditable) return true
+      const tag = target.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (isEditableTarget(e.target)) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key !== '<' && e.key !== '>') return
+      e.preventDefault()
+      setConfig((c) => {
+        const next = e.key === '<' ? cameoBottomLeft(c.size) : cameoBottomRight(c.size)
+        const layout = { x: next.x, y: next.y, size: c.size, mirror: c.mirror }
+        storeCameoLayout(layout)
+        return { ...c, ...next }
+      })
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled])
+
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return
     const node = rootRef.current
@@ -159,7 +189,7 @@ export function CameoSlot({ enabled, onDenied }: Props) {
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      title="Drag to reposition Cameo"
+      title="Drag to reposition · < bottom-left · > bottom-right"
       role="group"
       aria-label="Cameo camera"
     >

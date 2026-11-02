@@ -75,3 +75,19 @@ export function clampCameoPosition(x: number, y: number, size: number): { x: num
     y: clamp(y, 0, max),
   }
 }
+
+/** Margin from stage edges for left snap (normalized). */
+const SNAP_INSET = 0.02
+
+/** Bottom-left snap (`<` while Cameo is on). */
+export function cameoBottomLeft(size: number): { x: number; y: number } {
+  return clampCameoPosition(SNAP_INSET, 1 - size - SNAP_INSET, size)
+}
+
+/**
+ * Restore default bottom-right (`>` while Cameo is on).
+ * Uses DEFAULT_CAMEO x/y, clamped for the current size.
+ */
+export function cameoBottomRight(size: number): { x: number; y: number } {
+  return clampCameoPosition(DEFAULT_CAMEO.x, DEFAULT_CAMEO.y, size)
+}
