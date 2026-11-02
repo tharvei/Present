@@ -37,8 +37,7 @@ Artifacts land under `/tmp/present-electron-release` (same output dir as DMG bui
 
 - `app-sandbox`
 - `device.camera` (Cameo)
-- `network.client` (HTTPS OAuth / Slides)
-- `network.server` (PKCE loopback on `127.0.0.1`)
+- `network.client` (HTTPS Slides anyone-with-link export)
 - `files.user-selected.read-only` (Open dialog)
 - Electron JIT / unsigned executable memory / disable library validation
 
@@ -53,4 +52,4 @@ Helpers inherit via `build/entitlements.mas.inherit.plist`.
 ## Known MAS product constraints
 
 - **LibreOffice Raster** (`soffice` spawn) will not work in the sandbox unless you drop that engine for store builds.
-- Revealing the OAuth config folder via Finder may need extra file entitlements / in-app instructions instead of `shell.openPath`.
+- Google OAuth / local loopback sign-in is not used in v0.3.0 (Link is public export only).

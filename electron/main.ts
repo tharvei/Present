@@ -1,7 +1,6 @@
 import {
   app,
   BrowserWindow,
-  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -21,15 +20,6 @@ import {
   isPptxZip,
   parseGoogleSlidesUrl,
 } from '../src/lib/google-slides'
-import {
-  clearGoogleTokens,
-  ensureGoogleClientConfigTemplate,
-  ensureGoogleSignIn,
-  exportDrivePptx,
-  getGoogleAuthStatus,
-  googleConfigPath,
-  revealGoogleConfigFolder,
-} from './google-oauth'
 import { convertPptxToPdf, getSofficeStatus } from './libreoffice'
 import {
   readLastOpenDirectory,
@@ -270,28 +260,6 @@ function buildMenu() {
       ],
     },
     {
-      label: 'Account',
-      submenu: [
-        {
-          label: 'Sign in with Google…',
-          click: () => {
-            void ensureGoogleSignIn().catch((err) => {
-              dialog.showErrorBox(
-                'Google sign-in',
-                err instanceof Error ? err.message : String(err),
-              )
-            })
-          },
-        },
-        {
-          label: 'Sign out of Google',
-          click: () => {
-            void clearGoogleTokens()
-          },
-        },
-      ],
-    },
-    {
       label: 'Help',
       submenu: [
         {
@@ -436,47 +404,14 @@ ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => 
     }
   }
 
-  // Private / restricted: Drive export with the signed-in Google account.
+  // v0.3.0: public / anyone-with-link export only (no Google OAuth).
   if (sawAuthWall || lastStatus === 401 || lastStatus === 403 || lastStatus === 404) {
-    try {
-      const authed = await exportDrivePptx(ref.fileId, { interactiveSignIn: true })
-      return {
-        bytes: authed.bytes,
-        fileId: ref.fileId,
-        sourceUrl: ref.sourceUrl,
-        fileName: authed.fileName || googleSlidesDisplayName(ref),
-      }
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err)
-      throw new Error(`${detail}\n\n${GOOGLE_SLIDES_SHARE_HINT}`)
-    }
+    throw new Error(GOOGLE_SLIDES_SHARE_HINT)
   }
   throw new Error(
     `Google Slides export failed (HTTP ${lastStatus || 'unknown'}). ${GOOGLE_SLIDES_SHARE_HINT}`,
   )
 })
-
-ipcMain.handle('present:google-auth-status', async () => getGoogleAuthStatus())
-
-ipcMain.handle('present:google-sign-in', async () => ensureGoogleSignIn())
-
-ipcMain.handle('present:google-sign-out', async () => {
-  await clearGoogleTokens()
-  return getGoogleAuthStatus()
-})
-
-ipcMain.handle('present:google-copy-config-path', () => {
-  const p = googleConfigPath()
-  clipboard.writeText(p)
-  return p
-})
-
-ipcMain.handle('present:google-reveal-config', async () => {
-  await ensureGoogleClientConfigTemplate()
-  return revealGoogleConfigFolder()
-})
-
-ipcMain.handle('present:google-write-client-template', async () => ensureGoogleClientConfigTemplate())
 
 ipcMain.handle('present:toggle-fullscreen', () => {
   if (!mainWindow) return false

@@ -35,8 +35,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 | Action | Shortcut |
 | --- | --- |
 | Open `.pptx` / `.pdf` | `⌘O` / `Ctrl+O` |
-| Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` |
-| Sign in with Google | Settings hamburger / Account menu (private decks; see [`docs/google-slides.md`](docs/google-slides.md)) |
+| Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` (anyone-with-link; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
 | Toggle filmstrip | Sidebar icon (by traffic lights) / `⌘\` / `Ctrl+\` |
@@ -60,7 +59,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 ## What’s working (v0.3)
 
 - Open `.pptx` or `.pdf` (pages as slides) from File → Open, empty-state CTA, or Recent
-- **Link** — Google Slides / Drive Share URL → PPTX export; anonymous for public decks, **Google OAuth** (Desktop + PKCE) for private; see [`docs/google-slides.md`](docs/google-slides.md)
+- **Link** — Google Slides / Drive Share URL → PPTX via **anyone-with-link** anonymous export (no Google sign-in in v0.3.0); see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
 - Collapsible filmstrip; keyboard navigation; same-display fullscreen with live **Full Screen** / **Window** label
