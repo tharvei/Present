@@ -18,6 +18,18 @@ Recent remembers the original `.key` path; reopening converts again (cached by p
 
 First Keynote open may prompt **System Settings → Privacy & Security → Automation** — allow **Present** to control **Keynote**.
 
+Present retries export (scripted open + LaunchServices open of the front document). Empty-state shows **Converting Keynote…** while that runs.
+
+### Automation errors (−1712 / −609)
+
+If export times out (`-1712`) or returns **Connection is invalid** (`-609`):
+
+1. Quit extra Keynote windows / “Keynote Creator Studio” if installed under a confusing name.
+2. Confirm **Present** is allowed under **Privacy & Security → Automation → Keynote**.
+3. Relaunch Present and Keynote, then retry — or **File → Export To → PowerPoint** and Open the `.pptx`.
+
+On some hosts, Keynote still answers simple AppleEvents (`get name`) while `open`/`export` fail until Automation is granted to the exact Present binary (dev vs packaged).
+
 ## Limits
 
 | Topic | Behavior |
@@ -25,14 +37,24 @@ First Keynote open may prompt **System Settings → Privacy & Security → Autom
 | Fidelity | Matches Apple’s PowerPoint export (or LibreOffice import). Transitions, some effects, and fonts may differ from Keynote play. |
 | Platform | Best on **macOS with Keynote**. Linux/Windows need LibreOffice; fidelity is lower. |
 | MAS | Sandboxed Mac App Store builds generally **cannot** automate Keynote; use the Developer ID DMG, or export PPTX/PDF in Keynote and Open that file. |
-| Size | Source and exported PPTX still respect the 512 MiB open cap. |
+| Size | Source and exported PPTX still respect the 512 MiB open cap (package bundles are summed). |
 | Package vs file | Both single-file `.key` and package bundles are accepted; packages must look like iWork (`Index/` or `Data/`). |
-| Speed | Large decks can take minutes; Keynote may briefly activate. |
+| Speed | Large decks can take minutes; Keynote may briefly activate. Failed Automation fails after retries (~a few minutes worst case). |
 | Animations / notes | Only what the PPTX (or Raster PDF) export carries — not a Keynote rehearsal clone. |
 
 ## Without conversion tools
 
 In Keynote: **File → Export To → PowerPoint (.pptx)** or **PDF**, then Present → **Open**.
+
+## Dev smoke (Clawd)
+
+```bash
+PRESENT_REMOTE_DEBUG=1 npm run dev
+# other terminal:
+node scripts/cdp-smoke.mjs
+```
+
+Optional: place `samples/smoke.key` for the Keynote case (gitignored locally if huge).
 
 ## Related
 

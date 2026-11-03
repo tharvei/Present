@@ -2,11 +2,40 @@
  * Validate presentation paths before main-process filesystem access.
  * Renderer-supplied paths must be regular .pptx / .pdf / .key (Keynote) only.
  */
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
 const ALLOWED_EXT = new Set(['.pptx', '.pdf', '.key'])
+
+/** Sum regular-file sizes under a Keynote package (bounded walk). */
+async function packageByteSize(root: string): Promise<number> {
+  let total = 0
+  const stack: string[] = [root]
+  let visited = 0
+  while (stack.length > 0) {
+    const dir = stack.pop()!
+    const entries = await fs.readdir(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      visited += 1
+      if (visited > 50_000) {
+        throw new Error('Keynote package is too large to open.')
+      }
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        stack.push(full)
+      } else if (entry.isFile()) {
+        const st = await fs.stat(full)
+        total += st.size
+        if (total > MAX_PRESENTATION_BYTES) {
+          throw new Error('File is too large to open.')
+        }
+      }
+    }
+  }
+  return total
+}
 
 export async function assertReadablePresentationPath(filePath: unknown): Promise<string> {
   if (typeof filePath !== 'string' || filePath.length === 0) {
@@ -48,14 +77,12 @@ export async function assertReadablePresentationPath(filePath: unknown): Promise
     }
     if (st.isDirectory()) {
       // Light package check — Index/ or Data/ are present in iWork bundles.
-      try {
-        await fs.access(path.join(real, 'Index'))
-      } catch {
-        try {
-          await fs.access(path.join(real, 'Data'))
-        } catch {
-          throw new Error('Not a Keynote package (missing Index/Data).')
-        }
+      if (!existsSync(path.join(real, 'Index')) && !existsSync(path.join(real, 'Data'))) {
+        throw new Error('Not a Keynote package (missing Index/Data).')
+      }
+      const bytes = await packageByteSize(real)
+      if (bytes <= 0) {
+        throw new Error('File is empty.')
       }
     } else if (st.size <= 0) {
       throw new Error('File is empty.')

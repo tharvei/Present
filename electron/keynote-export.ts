@@ -16,6 +16,9 @@ import { resolveSofficePath } from './libreoffice'
 export const KEYNOTE_BUNDLE_ID = 'com.apple.iWork.Keynote'
 export const KEYNOTE_APP_PATH = '/Applications/Keynote.app'
 
+const KEYNOTE_ATTEMPT_TIMEOUT_MS = 120_000
+const KEYNOTE_OSASCRIPT_KILL_MS = 130_000
+
 export type KeynoteStatus = {
   available: boolean
   /** true when Keynote.app is present (macOS). */
@@ -37,16 +40,71 @@ export function isKeynoteAppInstalled(): boolean {
   return process.platform === 'darwin' && existsSync(KEYNOTE_APP_PATH)
 }
 
-/** AppleScript body used by convert — paths arrive via osascript argv. */
+/** Map raw osascript / Keynote failures to actionable copy. */
+export function formatKeynoteExportFailure(detail: string): string {
+  const d = detail.trim()
+  if (/timed out|-1712/i.test(d)) {
+    return (
+      'Keynote export timed out. Quit other Keynote windows, allow Present → Keynote under ' +
+      'System Settings → Privacy & Security → Automation, then try again — or File → Export To → ' +
+      'PowerPoint in Keynote and Open the .pptx. See docs/keynote.md.'
+    )
+  }
+  if (/Connection is invalid|-609/i.test(d)) {
+    return (
+      'Keynote Automation connection failed (−609). Grant Present control of Keynote ' +
+      '(System Settings → Privacy & Security → Automation), relaunch both apps, or export to PPTX ' +
+      'manually. See docs/keynote.md.'
+    )
+  }
+  if (/not authorized|osascript is not allowed|(-1743)/i.test(d)) {
+    return (
+      'macOS blocked Keynote Automation. Allow Present to control Keynote under ' +
+      'System Settings → Privacy & Security → Automation. See docs/keynote.md.'
+    )
+  }
+  return d ? `Keynote export failed: ${d}` : 'Keynote export failed.'
+}
+
+/** AppleScript: open path argv[1], export PPTX to argv[2], close. */
 export function keynoteExportAppleScript(): string {
   return [
     'on run argv',
     '  if (count of argv) < 2 then error "Keynote export needs input and output paths."',
     '  set inPath to item 1 of argv',
     '  set outPath to item 2 of argv',
-    '  with timeout of 300 seconds',
+    `  with timeout of ${Math.floor(KEYNOTE_ATTEMPT_TIMEOUT_MS / 1000)} seconds`,
     `    tell application id "${KEYNOTE_BUNDLE_ID}"`,
+    '      repeat with d in (get documents)',
+    '        try',
+    '          close d saving no',
+    '        end try',
+    '      end repeat',
     '      set theDoc to open (POSIX file inPath)',
+    '      export theDoc to (POSIX file outPath) as Microsoft PowerPoint',
+    '      close theDoc saving no',
+    '    end tell',
+    '  end timeout',
+    'end run',
+    '',
+  ].join('\n')
+}
+
+/** AppleScript: export front document after LaunchServices open. */
+export function keynoteExportFrontDocumentAppleScript(): string {
+  return [
+    'on run argv',
+    '  if (count of argv) < 1 then error "Keynote export needs an output path."',
+    '  set outPath to item 1 of argv',
+    `  with timeout of ${Math.floor(KEYNOTE_ATTEMPT_TIMEOUT_MS / 1000)} seconds`,
+    `    tell application id "${KEYNOTE_BUNDLE_ID}"`,
+    '      set tries to 0',
+    '      repeat until (count of documents) > 0',
+    '        delay 0.5',
+    '        set tries to tries + 1',
+    '        if tries > 40 then error "Keynote did not open the document."',
+    '      end repeat',
+    '      set theDoc to front document',
     '      export theDoc to (POSIX file outPath) as Microsoft PowerPoint',
     '      close theDoc saving no',
     '    end tell',
@@ -85,10 +143,9 @@ function isPptxZip(bytes: Uint8Array): boolean {
   return bytes.byteLength >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
 }
 
-async function runOsascript(script: string, argvPaths: [string, string]): Promise<void> {
+async function runOsascript(script: string, argv: string[]): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    // osascript - <in> <out>  →  script on stdin, paths in argv (no shell).
-    const child = spawn('osascript', ['-', argvPaths[0], argvPaths[1]], {
+    const child = spawn('osascript', ['-', ...argv], {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let stderr = ''
@@ -97,12 +154,8 @@ async function runOsascript(script: string, argvPaths: [string, string]): Promis
     })
     const timer = setTimeout(() => {
       child.kill('SIGKILL')
-      reject(
-        new Error(
-          'Keynote export timed out. If macOS asked for Automation permission, allow Present to control Keynote and try again.',
-        ),
-      )
-    }, 320_000)
+      reject(new Error('AppleEvent timed out. (-1712)'))
+    }, KEYNOTE_OSASCRIPT_KILL_MS)
     child.on('error', (err) => {
       clearTimeout(timer)
       reject(err)
@@ -110,16 +163,7 @@ async function runOsascript(script: string, argvPaths: [string, string]): Promis
     child.on('exit', (code) => {
       clearTimeout(timer)
       if (code === 0) resolve()
-      else {
-        const detail = stderr.trim()
-        reject(
-          new Error(
-            detail
-              ? `Keynote export failed: ${detail}`
-              : `Keynote export failed (osascript exit ${code}).`,
-          ),
-        )
-      }
+      else reject(new Error(stderr.trim() || `osascript exit ${code}`))
     })
     child.stdin.write(script)
     child.stdin.end()
@@ -153,25 +197,91 @@ async function runSofficeConvert(bin: string, args: string[], cwd: string): Prom
   })
 }
 
-async function ensureKeynoteLaunched(): Promise<void> {
+async function spawnOk(command: string, args: string[]): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn('open', ['-a', KEYNOTE_APP_PATH], { stdio: 'ignore' })
+    const child = spawn(command, args, { stdio: 'ignore' })
     child.on('error', reject)
     child.on('exit', (code) => {
       if (code === 0) resolve()
-      else reject(new Error(`Could not launch Keynote (open exit ${code}).`))
+      else reject(new Error(`${command} exited ${code}`))
     })
   })
-  // Give Keynote a moment before AppleEvents (avoids cold-start timeouts).
-  await new Promise((r) => setTimeout(r, 1500))
+}
+
+async function waitForKeynoteReady(maxMs = 15_000): Promise<void> {
+  const start = Date.now()
+  let lastErr: unknown
+  while (Date.now() - start < maxMs) {
+    try {
+      await runOsascript(
+        `tell application id "${KEYNOTE_BUNDLE_ID}" to get name\n`,
+        [],
+      )
+      return
+    } catch (err) {
+      lastErr = err
+      await new Promise((r) => setTimeout(r, 500))
+    }
+  }
+  throw lastErr instanceof Error
+    ? lastErr
+    : new Error('Keynote did not become ready for Automation.')
+}
+
+async function ensureKeynoteLaunched(): Promise<void> {
+  await spawnOk('open', ['-a', KEYNOTE_APP_PATH])
+  await waitForKeynoteReady()
+}
+
+async function exportViaKeynoteScript(
+  sourcePath: string,
+  outPptx: string,
+): Promise<void> {
+  await ensureKeynoteLaunched()
+  await runOsascript(keynoteExportAppleScript(), [sourcePath, outPptx])
+}
+
+async function exportViaKeynoteFrontDocument(
+  sourcePath: string,
+  outPptx: string,
+): Promise<void> {
+  await ensureKeynoteLaunched()
+  await spawnOk('open', ['-a', KEYNOTE_APP_PATH, sourcePath])
+  await runOsascript(keynoteExportFrontDocumentAppleScript(), [outPptx])
 }
 
 async function exportViaKeynote(sourcePath: string, outPptx: string): Promise<void> {
   if (!isKeynoteAppInstalled()) {
     throw new Error('Keynote.app was not found in /Applications.')
   }
-  await ensureKeynoteLaunched()
-  await runOsascript(keynoteExportAppleScript(), [sourcePath, outPptx])
+
+  // Short ASCII work copy — avoids some AppleEvent path edge cases.
+  const work = await fs.mkdtemp(path.join(os.tmpdir(), 'present-key-in-'))
+  const inputCopy = path.join(work, 'deck.key')
+  try {
+    await fs.cp(sourcePath, inputCopy, { recursive: true })
+
+    const errors: string[] = []
+    for (const attempt of [
+      () => exportViaKeynoteScript(inputCopy, outPptx),
+      () => exportViaKeynoteFrontDocument(inputCopy, outPptx),
+    ]) {
+      if (existsSync(outPptx)) return
+      try {
+        await attempt()
+        if (existsSync(outPptx)) return
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err))
+        // Hard Automation failures rarely recover on immediate retry of the same path.
+        if (/Connection is invalid|-609|not authorized|-1743/i.test(String(err))) {
+          break
+        }
+      }
+    }
+    throw new Error(formatKeynoteExportFailure(errors.filter(Boolean).join(' | ') || 'unknown'))
+  } finally {
+    await fs.rm(work, { recursive: true, force: true }).catch(() => undefined)
+  }
 }
 
 async function exportViaLibreOffice(sourcePath: string, workDir: string): Promise<string> {
@@ -179,7 +289,6 @@ async function exportViaLibreOffice(sourcePath: string, workDir: string): Promis
   if (!bin) {
     throw new Error('LibreOffice (soffice) was not found.')
   }
-  // Copy into the work dir so package-form .key and odd paths are stable for soffice.
   const base = 'deck.key'
   const inputCopy = path.join(workDir, base)
   await fs.cp(sourcePath, inputCopy, { recursive: true })
@@ -240,11 +349,15 @@ export async function convertKeynoteToPptx(sourcePath: string): Promise<Uint8Arr
     }
 
     if (!existsSync(outPptx)) {
+      const detail = errors.filter(Boolean).join('\n')
+      const guided = /docs\/keynote\.md|Automation/i.test(detail)
       throw new Error(
         [
           'Could not convert this Keynote deck to PPTX.',
-          ...errors,
-          'On macOS, allow Present to control Keynote (System Settings → Privacy & Security → Automation), or File → Export To → PowerPoint in Keynote and Open the .pptx. See docs/keynote.md.',
+          detail,
+          guided
+            ? null
+            : 'On macOS, allow Present to control Keynote (System Settings → Privacy & Security → Automation), or File → Export To → PowerPoint in Keynote and Open the .pptx. See docs/keynote.md.',
         ]
           .filter(Boolean)
           .join('\n'),
