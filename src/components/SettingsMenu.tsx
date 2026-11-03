@@ -120,11 +120,11 @@ export function SettingsMenu({
             </div>
           )}
           <div className="settings-section" role="none">
-            <p className="settings-label">Google Slides</p>
+            <p className="settings-label">Google Slides / Keynote</p>
             <p className="settings-hint">
-              Use titlebar <strong>Link</strong> for Share URLs with{' '}
-              <strong>Anyone with the link</strong> (Viewer). Private decks: download PPTX in Slides,
-              then Open. See docs/google-slides.md.
+              <strong>Link</strong> opens anyone-with-link Slides URLs. Open a local{' '}
+              <strong>.key</strong> to convert via Keynote (or LibreOffice) → PPTX. Limits:
+              docs/google-slides.md, docs/keynote.md.
             </p>
           </div>
           <div className="settings-section" role="none">

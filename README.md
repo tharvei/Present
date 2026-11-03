@@ -34,7 +34,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 | Action | Shortcut |
 | --- | --- |
-| Open `.pptx` / `.pdf` | `⌘O` / `Ctrl+O` |
+| Open `.pptx` / `.pdf` / `.key` | `⌘O` / `Ctrl+O` (Keynote converts to PPTX; see [`docs/keynote.md`](docs/keynote.md)) |
 | Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` (anyone-with-link; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
@@ -58,7 +58,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ## What’s working (v0.3)
 
-- Open `.pptx` or `.pdf` (pages as slides) from File → Open, empty-state CTA, or Recent
+- Open `.pptx`, `.pdf` (pages as slides), or `.key` (Keynote → PPTX) from File → Open, empty-state CTA, or Recent — see [`docs/keynote.md`](docs/keynote.md)
 - **Link** — Google Slides / Drive Share URL → PPTX via **anyone-with-link** anonymous export (no Google sign-in in v0.3.0); see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
@@ -94,8 +94,8 @@ Builds into `release/` with `build/icon.icns`. Signing uses **Developer ID Appli
 
 ## Stubbed / not yet
 
-- LibreOffice/`soffice` raster stage (see render-fidelity follow-up)
-- Apple Keynote as a first-class target (legacy `.ppt` may already open via the OSS engine)
+- Native Keynote/IWA stage (open path converts via Keynote/LibreOffice instead)
+- Legacy `.ppt` may already open via the OSS engine when Extend accepts it
 See [`docs/roadmap-hooks.md`](docs/roadmap-hooks.md) for extension notes. See [`docs/mac-signing.md`](docs/mac-signing.md) for Developer ID + notarize.
 
 ## License

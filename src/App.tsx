@@ -32,6 +32,7 @@ import {
   type ThemePreference,
 } from '@/lib/theme'
 import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/blank-stage'
+import { formatBridgeError, isKeynoteFileName } from '@/lib/bridge-error'
 import { isPdfBytes, isPdfFileName } from '@/lib/pdf-deck'
 import { PdfDeckWorkspace } from './components/PdfDeckWorkspace'
 import presentIcon from '@/assets/present-icon.png'
@@ -66,6 +67,7 @@ export default function App() {
   const [autoReason, setAutoReason] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [loadingLabel, setLoadingLabel] = useState('Opening…')
   const [engineReady, setEngineReady] = useState(false)
   const [slidesDialogOpen, setSlidesDialogOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
@@ -210,8 +212,10 @@ export default function App() {
       setError('Present bridge unavailable.')
       return
     }
+    setLoadingLabel('Downloading Slides…')
     setLoading(true)
     setError(null)
+    setDeck(null)
     try {
       const result = await window.present.fetchGoogleSlides(url)
       const copy = new Uint8Array(result.bytes.byteLength)
@@ -233,9 +237,10 @@ export default function App() {
         `(${result.bytes.byteLength} bytes)`,
       )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to open Google Slides.')
+      setError(formatBridgeError(err, 'Failed to open Google Slides.'))
     } finally {
       setLoading(false)
+      setLoadingLabel('Opening…')
     }
   }
 
@@ -248,14 +253,17 @@ export default function App() {
       await loadGoogleSlides(filePath)
       return
     }
+    const fileName = fileNameFromPath(filePath)
+    setLoadingLabel(isKeynoteFileName(fileName) ? 'Converting Keynote…' : 'Opening…')
     setLoading(true)
     setError(null)
+    // Drop the previous deck so a long Keynote convert does not leave a stale stage up.
+    setDeck(null)
     try {
       const bytes = await window.present.readFile(filePath)
       const copy = new Uint8Array(bytes.byteLength)
       copy.set(bytes)
       const source = copy.buffer
-      const fileName = fileNameFromPath(filePath)
       const kind: OpenDeck['kind'] =
         isPdfFileName(fileName) || isPdfBytes(copy) ? 'pdf' : 'pptx'
       setDeck({
@@ -270,10 +278,11 @@ export default function App() {
       setRecentPaths(rememberRecentPath(filePath))
       console.info('[present] loaded', filePath, `(${bytes.byteLength} bytes, ${kind})`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to open presentation.')
+      setError(formatBridgeError(err, 'Failed to open presentation.'))
       setDeck(null)
     } finally {
       setLoading(false)
+      setLoadingLabel('Opening…')
     }
   }
 
@@ -595,9 +604,9 @@ export default function App() {
                   {!hasPresentApi
                     ? 'Bridge unavailable'
                     : loading
-                      ? 'Opening…'
+                      ? loadingLabel
                       : engineReady
-                        ? 'Open .pptx / .pdf'
+                        ? 'Open .pptx / .pdf / .key'
                         : 'Preparing engine…'}
                 </button>
                 <button

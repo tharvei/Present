@@ -62,7 +62,8 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSCameraUsageDescription": "Present shows your camera as a Cameo overlay on the stage."
+        "NSCameraUsageDescription": "Present shows your camera as a Cameo overlay on the stage.",
+        "NSAppleEventsUsageDescription": "Present uses Keynote to convert .key decks to PowerPoint so they can open on the stage."
       },
       "notarize": true,
       "target": [

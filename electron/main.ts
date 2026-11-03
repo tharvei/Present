@@ -20,6 +20,7 @@ import {
   isPptxZip,
   parseGoogleSlidesUrl,
 } from '../src/lib/google-slides'
+import { convertKeynoteToPptx, getKeynoteStatus, isKeynotePath } from './keynote-export'
 import { convertPptxToPdf, getSofficeStatus } from './libreoffice'
 import {
   readLastOpenDirectory,
@@ -281,9 +282,10 @@ async function openPresentationDialog(): Promise<string | null> {
     title: 'Open presentation',
     properties: ['openFile'],
     filters: [
-      { name: 'Presentations', extensions: ['pptx', 'pdf'] },
+      { name: 'Presentations', extensions: ['pptx', 'pdf', 'key'] },
       { name: 'PowerPoint', extensions: ['pptx'] },
       { name: 'PDF', extensions: ['pdf'] },
+      { name: 'Keynote', extensions: ['key'] },
     ],
     // First launch / missing folder → omit defaultPath (OS default).
     ...(lastDir ? { defaultPath: lastDir } : {}),
@@ -339,10 +341,16 @@ ipcMain.handle('present:open-path', async (_event, filePath: string) => {
 
 ipcMain.handle('present:read-file', async (_event, filePath: string) => {
   const safePath = await assertReadablePresentationPath(filePath)
+  // Keynote → PPTX via Keynote.app (or LibreOffice fallback); renderer opens as PPTX.
+  if (isKeynotePath(safePath)) {
+    return convertKeynoteToPptx(safePath)
+  }
   const buf = await fs.readFile(safePath)
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
   return new Uint8Array(buf)
 })
+
+ipcMain.handle('present:keynote-status', async () => getKeynoteStatus())
 
 ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => {
   if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
