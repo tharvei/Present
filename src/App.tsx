@@ -84,6 +84,15 @@ export default function App() {
     storeStageEnginePreference(stageEnginePreference)
   }, [stageEnginePreference])
 
+  // Prevent display/system sleep while a deck is open; release on empty / unmount / quit.
+  useEffect(() => {
+    if (!window.present?.setPresenting) return
+    void window.present.setPresenting(Boolean(deck))
+    return () => {
+      void window.present?.setPresenting?.(false)
+    }
+  }, [deck])
+
   useEffect(() => {
     if (!deck || deck.kind === 'pdf') {
       setAutoPick(null)

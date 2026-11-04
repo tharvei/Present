@@ -14,6 +14,12 @@ export type KeynoteStatus = {
   hint: string | null
 }
 
+export type PresentPowerStatus = {
+  active: boolean
+  blockerId: number | null
+  type: 'prevent-display-sleep' | null
+}
+
 export type PresentApi = {
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
@@ -30,6 +36,12 @@ export type PresentApi = {
   requestCameraAccess: () => Promise<boolean>
   sofficeStatus: () => Promise<{ available: boolean; path: string | null; hint: string | null }>
   keynoteStatus: () => Promise<KeynoteStatus>
+  /**
+   * Keep display awake while a deck is open (Electron powerSaveBlocker).
+   * Pass false / omit on empty state; main also releases on quit.
+   */
+  setPresenting: (active: boolean) => Promise<PresentPowerStatus>
+  presentPowerStatus: () => Promise<PresentPowerStatus>
   /** LibreOffice headless PPTX → PDF for Raster stage. */
   convertPptxToPdf: (bytes: Uint8Array) => Promise<Uint8Array>
   onFileOpened: (cb: (filePath: string) => void) => () => void
@@ -51,6 +63,8 @@ const api: PresentApi = {
   requestCameraAccess: () => ipcRenderer.invoke('present:request-camera'),
   sofficeStatus: () => ipcRenderer.invoke('present:soffice-status'),
   keynoteStatus: () => ipcRenderer.invoke('present:keynote-status'),
+  setPresenting: (active) => ipcRenderer.invoke('present:set-presenting', active),
+  presentPowerStatus: () => ipcRenderer.invoke('present:present-power-status'),
   convertPptxToPdf: (bytes) => ipcRenderer.invoke('present:convert-pptx-pdf', bytes),
   onFileOpened: (cb) => {
     const handler = (_: Electron.IpcRendererEvent, filePath: string) => cb(filePath)
