@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest'
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 describe('present power / sleep prevention', () => {
-  it('main wires powerSaveBlocker helpers and quit release', () => {
+  it('main wires powerSaveBlocker helpers, leave-fullscreen release, and quit release', () => {
     const main = readFileSync(path.join(root, 'electron/main.ts'), 'utf8')
     expect(main).toMatch(/setPresentingActive/)
     expect(main).toMatch(/stopPresentPowerBlocker/)
     expect(main).toMatch(/present:set-presenting/)
+    expect(main).toMatch(/leave-full-screen/)
     expect(main).toMatch(/before-quit|will-quit/)
   })
 
@@ -27,8 +28,10 @@ describe('present power / sleep prevention', () => {
     expect(mod).toMatch(/powerSaveBlocker\.stop/)
   })
 
-  it('App enables blocker while a deck is open', () => {
+  it('App enables blocker only when deck is open and fullscreen', () => {
     const app = readFileSync(path.join(root, 'src/App.tsx'), 'utf8')
-    expect(app).toMatch(/setPresenting\(Boolean\(deck\)\)/)
+    expect(app).toMatch(/Boolean\(deck\) && fullscreen/)
+    expect(app).toMatch(/setPresenting\(keepAwake\)/)
+    expect(app).toMatch(/\[deck, fullscreen\]/)
   })
 })

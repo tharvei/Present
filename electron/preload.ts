@@ -37,8 +37,8 @@ export type PresentApi = {
   sofficeStatus: () => Promise<{ available: boolean; path: string | null; hint: string | null }>
   keynoteStatus: () => Promise<KeynoteStatus>
   /**
-   * Keep display awake while a deck is open (Electron powerSaveBlocker).
-   * Pass false / omit on empty state; main also releases on quit.
+   * Keep display awake (Electron powerSaveBlocker) while deck open ∧ fullscreen.
+   * Pass false for windowed / empty; main also releases on quit.
    */
   setPresenting: (active: boolean) => Promise<PresentPowerStatus>
   presentPowerStatus: () => Promise<PresentPowerStatus>

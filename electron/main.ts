@@ -164,10 +164,13 @@ function createWindow() {
   mainWindow.on('enter-full-screen', () => {
     mainWindow?.webContents.send('present:fullscreen-changed', true)
     setFullscreenMenuLabel(true)
+    // Renderer re-asserts keep-awake (deck ∧ fullscreen) after this event.
   })
   mainWindow.on('leave-full-screen', () => {
     mainWindow?.webContents.send('present:fullscreen-changed', false)
     setFullscreenMenuLabel(false)
+    // Windowed: never hold a display-sleep blocker (do not wait on renderer).
+    stopPresentPowerBlocker()
   })
 
   mainWindow.on('closed', () => {

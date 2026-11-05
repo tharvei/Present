@@ -63,7 +63,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
 - Collapsible filmstrip; keyboard navigation; same-display fullscreen with live **Full Screen** / **Window** label
-- Display sleep blocked while a deck is open (`powerSaveBlocker` / macOS IOPM); released on empty state, window close, or quit
+- Display sleep blocked only in **fullscreen with a deck open** (`powerSaveBlocker` / macOS IOPM); windowed = no blocker; released on leave-fullscreen, empty state, window close, or quit
 - **Cameo**, **Laser**, **Draw** (slide-normalized ink), **Notes** (`N`), **Blank** B/W (`B`/`W`), themes
 - App icon on empty screen + Dock / packaged `build/icon.icns`
 - Render-fidelity notes: [`docs/render-fidelity.md`](docs/render-fidelity.md)

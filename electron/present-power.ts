@@ -1,6 +1,6 @@
 /**
- * Keep display awake while a deck is open / presenting.
- * Uses Electron powerSaveBlocker → IOPMAssertion on macOS.
+ * Keep display awake while presenting fullscreen with a deck open.
+ * Windowed mode does not hold a blocker. Uses Electron powerSaveBlocker → IOPM on macOS.
  */
 import { powerSaveBlocker } from 'electron'
 
@@ -51,7 +51,7 @@ export function stopPresentPowerBlocker(): PresentPowerStatus {
 }
 
 /**
- * Renderer reports whether a deck is open.
+ * Renderer reports keep-awake intent (deck open ∧ fullscreen).
  * true → block display sleep; false → release.
  */
 export function setPresentingActive(active: boolean): PresentPowerStatus {
