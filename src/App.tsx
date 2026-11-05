@@ -84,6 +84,17 @@ export default function App() {
     storeStageEnginePreference(stageEnginePreference)
   }, [stageEnginePreference])
 
+  // Prevent display sleep only while fullscreen with a deck open (windowed = no blocker).
+  // Synced via fullscreen state from enter/leave-full-screen + titlebar toggle.
+  useEffect(() => {
+    if (!window.present?.setPresenting) return
+    const keepAwake = Boolean(deck) && fullscreen
+    void window.present.setPresenting(keepAwake)
+    return () => {
+      void window.present?.setPresenting?.(false)
+    }
+  }, [deck, fullscreen])
+
   useEffect(() => {
     if (!deck || deck.kind === 'pdf') {
       setAutoPick(null)

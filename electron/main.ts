@@ -9,6 +9,11 @@ import {
   shell,
   systemPreferences,
 } from 'electron'
+import {
+  getPresentPowerStatus,
+  setPresentingActive,
+  stopPresentPowerBlocker,
+} from './present-power'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
@@ -159,13 +164,17 @@ function createWindow() {
   mainWindow.on('enter-full-screen', () => {
     mainWindow?.webContents.send('present:fullscreen-changed', true)
     setFullscreenMenuLabel(true)
+    // Renderer re-asserts keep-awake (deck ∧ fullscreen) after this event.
   })
   mainWindow.on('leave-full-screen', () => {
     mainWindow?.webContents.send('present:fullscreen-changed', false)
     setFullscreenMenuLabel(false)
+    // Windowed: never hold a display-sleep blocker (do not wait on renderer).
+    stopPresentPowerBlocker()
   })
 
   mainWindow.on('closed', () => {
+    stopPresentPowerBlocker()
     mainWindow = null
     rendererReady = false
   })
@@ -320,7 +329,12 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
+  stopPresentPowerBlocker()
   if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  stopPresentPowerBlocker()
 })
 
 ipcMain.handle('present:renderer-ready', () => {
@@ -441,6 +455,12 @@ ipcMain.handle('present:request-camera', async () => {
 })
 
 ipcMain.handle('present:soffice-status', async () => getSofficeStatus())
+
+ipcMain.handle('present:set-presenting', (_event, active: unknown) => {
+  return setPresentingActive(Boolean(active))
+})
+
+ipcMain.handle('present:present-power-status', () => getPresentPowerStatus())
 
 ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
