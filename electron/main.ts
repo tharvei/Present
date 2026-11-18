@@ -49,7 +49,12 @@ let pendingOpenPath: string | null = process.env.PRESENT_OPEN?.trim() || null
 
 /** Dev: repo `build/`. Packaged: Electron `resources/` (extraResources / builder). */
 function resolveAppIconPath(): string | undefined {
-  const names = process.platform === 'darwin' ? ['icon.icns', 'icon.png'] : ['icon.png', 'icon.icns']
+  const names =
+    process.platform === 'darwin'
+      ? ['icon.icns', 'icon.png']
+      : process.platform === 'win32'
+        ? ['icon.ico', 'icon.png']
+        : ['icon.png', 'icon.ico', 'icon.icns']
   const dirs = [
     process.resourcesPath,
     path.join(__dirname, '../build'),
@@ -117,6 +122,27 @@ function sendOpen(filePath: string) {
   mainWindow.webContents.send('present:file-opened', filePath)
 }
 
+function windowChromeOptions(): Electron.BrowserWindowConstructorOptions {
+  if (process.platform === 'darwin') {
+    return {
+      titleBarStyle: 'hiddenInset',
+      trafficLightPosition: { x: 14, y: 14 },
+    }
+  }
+  if (process.platform === 'win32') {
+    // Custom titlebar without mac traffic-light inset; native caption via overlay.
+    return {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: {
+        color: '#0c0b0a',
+        symbolColor: '#e8e4dc',
+        height: 36,
+      },
+    }
+  }
+  return { titleBarStyle: 'hidden' }
+}
+
 function createWindow() {
   rendererReady = false
   const icon = resolveAppIconPath()
@@ -127,8 +153,7 @@ function createWindow() {
     minHeight: 600,
     title: 'Present',
     backgroundColor: '#0c0b0a',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 14 },
+    ...windowChromeOptions(),
     ...(icon ? { icon } : {}),
     // Stay on the display where the window was created / currently lives.
     // Do not set fullscreenable tricks or multi-display presenter mode.
@@ -284,18 +309,30 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
+function openDialogFilters(): Electron.FileFilter[] {
+  // Keynote (.key) is a macOS open path (Keynote.app). Windows product surface is PPTX/PDF/Link.
+  // LibreOffice may still convert .key via read-file when soffice exists — not advertised here.
+  const filters: Electron.FileFilter[] = [
+    {
+      name: 'Presentations',
+      extensions: process.platform === 'darwin' ? ['pptx', 'pdf', 'key'] : ['pptx', 'pdf'],
+    },
+    { name: 'PowerPoint', extensions: ['pptx'] },
+    { name: 'PDF', extensions: ['pdf'] },
+  ]
+  if (process.platform === 'darwin') {
+    filters.push({ name: 'Keynote', extensions: ['key'] })
+  }
+  return filters
+}
+
 async function openPresentationDialog(): Promise<string | null> {
   if (!mainWindow) return null
   const lastDir = await readLastOpenDirectory()
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open presentation',
     properties: ['openFile'],
-    filters: [
-      { name: 'Presentations', extensions: ['pptx', 'pdf', 'key'] },
-      { name: 'PowerPoint', extensions: ['pptx'] },
-      { name: 'PDF', extensions: ['pdf'] },
-      { name: 'Keynote', extensions: ['key'] },
-    ],
+    filters: openDialogFilters(),
     // First launch / missing folder → omit defaultPath (OS default).
     ...(lastDir ? { defaultPath: lastDir } : {}),
   })

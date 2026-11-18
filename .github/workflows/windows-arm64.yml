@@ -1,0 +1,57 @@
+name: Windows arm64
+
+on:
+  push:
+    branches: [main, 'cursor/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-win-arm64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Detect Authenticode secrets
+        id: signing
+        shell: bash
+        run: |
+          if [ -n "${{ secrets.WIN_CSC_LINK }}" ] && [ -n "${{ secrets.WIN_CSC_KEY_PASSWORD }}" ]; then
+            echo "mode=signed" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=unsigned" >> "$GITHUB_OUTPUT"
+            echo "No WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD secrets — building unsigned installer for QA."
+          fi
+
+      - name: Build signed NSIS (arm64)
+        if: steps.signing.outputs.mode == 'signed'
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: npm run dist:win
+
+      - name: Build unsigned NSIS (arm64)
+        if: steps.signing.outputs.mode == 'unsigned'
+        run: npm run dist:win:unsigned
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Present-win-arm64-${{ steps.signing.outputs.mode }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+          if-no-files-found: error

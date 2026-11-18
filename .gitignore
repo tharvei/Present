@@ -3,6 +3,8 @@
 !docs/**/*.example
 *.local
 *.log
+*.pfx
+*.p12
 *.provisionprofile
 .DS_Store
 .env

@@ -17,7 +17,7 @@ Well-maintained MIT/ISC/Apache open-source components are preferred over reinven
 ## Requirements
 
 - Node.js 20+ (tested with 26)
-- macOS recommended (window chrome uses `hiddenInset` traffic lights); Windows/Linux should also run
+- macOS recommended (window chrome uses `hiddenInset` traffic lights); Windows ARM packaging is supported (`npm run dist:win`)
 
 ## Develop
 
@@ -34,7 +34,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 | Action | Shortcut |
 | --- | --- |
-| Open `.pptx` / `.pdf` / `.key` | `⌘O` / `Ctrl+O` (Keynote converts to PPTX; see [`docs/keynote.md`](docs/keynote.md)) |
+| Open `.pptx` / `.pdf` (macOS also `.key`) | `⌘O` / `Ctrl+O` (Keynote → PPTX on macOS only; see [`docs/keynote.md`](docs/keynote.md)) |
 | Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` (anyone-with-link; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
@@ -58,7 +58,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx`.
 
 ## What’s working (v0.3)
 
-- Open `.pptx`, `.pdf` (pages as slides), or `.key` (Keynote → PPTX) from File → Open, empty-state CTA, or Recent — see [`docs/keynote.md`](docs/keynote.md)
+- Open `.pptx`, `.pdf` (pages as slides), or on **macOS** `.key` (Keynote → PPTX) from File → Open, empty-state CTA, or Recent — see [`docs/keynote.md`](docs/keynote.md). Windows: PPTX/PDF/Link.
 - **Link** — Google Slides / Drive Share URL → PPTX via **anyone-with-link** anonymous export (no Google sign-in in v0.3.0); see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize
@@ -87,11 +87,26 @@ Builds into `release/` with `build/icon.icns`. Signing uses **Developer ID Appli
 - Full signing steps: [`docs/mac-signing.md`](docs/mac-signing.md)
 - App Store path: [`docs/mac-app-store.md`](docs/mac-app-store.md)
 
+## Packaged Windows ARM (`.exe`)
+
+```bash
+# Authenticode-signed NSIS arm64 — see docs/windows-signing.md
+npm run dist:win
+
+# Unsigned (no .pfx / CI without secrets) — label clearly if shared for QA
+npm run dist:win:unsigned
+```
+
+Produces `release/Present-*-win-arm64.exe` (NSIS). Prefer building on Windows (`windows-latest` CI is wired in `.github/workflows/windows-arm64.yml`); Linux/macOS need Wine for NSIS. Signing needs `WIN_CSC_LINK` + `WIN_CSC_KEY_PASSWORD` (never commit `.pfx`).
+
+- Signing steps: [`docs/windows-signing.md`](docs/windows-signing.md)
+
 ## App icon
 
-- Master / packaging: `build/icon.png` (1024²) and `build/icon.icns`
+- Master / packaging: `build/icon.png` (1024²), `build/icon.icns`, `build/icon.ico`
 - Empty screen + Dock: same assets
 - Packaged macOS: `package.json` → `build.mac.icon` → `build/icon.icns`
+- Packaged Windows: `package.json` → `build.win.icon` → `build/icon.ico`
 
 ## Stubbed / not yet
 

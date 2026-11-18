@@ -22,6 +22,8 @@ type Props = {
   sofficeAvailable?: boolean | null
   sofficeHint?: string | null
   showAnnotateTools?: boolean
+  /** When false (Windows product surface), do not promise Keynote as an open path. */
+  keynoteOpenSupported?: boolean
 }
 
 function HamburgerIcon({ size = 16 }: { size?: number }) {
@@ -59,6 +61,7 @@ export function SettingsMenu({
   sofficeAvailable = null,
   sofficeHint = null,
   showAnnotateTools = false,
+  keynoteOpenSupported = true,
 }: Props) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -120,11 +123,24 @@ export function SettingsMenu({
             </div>
           )}
           <div className="settings-section" role="none">
-            <p className="settings-label">Google Slides / Keynote</p>
+            <p className="settings-label">
+              {keynoteOpenSupported ? 'Google Slides / Keynote' : 'Google Slides'}
+            </p>
             <p className="settings-hint">
-              <strong>Link</strong> opens anyone-with-link Slides URLs. Open a local{' '}
-              <strong>.key</strong> to convert via Keynote (or LibreOffice) → PPTX. Limits:
-              docs/google-slides.md, docs/keynote.md.
+              {keynoteOpenSupported ? (
+                <>
+                  <strong>Link</strong> opens anyone-with-link Slides URLs. Open a local{' '}
+                  <strong>.key</strong> to convert via Keynote (or LibreOffice) → PPTX. Limits:
+                  docs/google-slides.md, docs/keynote.md.
+                </>
+              ) : (
+                <>
+                  <strong>Link</strong> opens anyone-with-link Slides URLs. Windows opens{' '}
+                  <strong>.pptx</strong> / <strong>.pdf</strong> (and Link). Keynote stays
+                  mac-only — export PPTX/PDF on a Mac. Limits: docs/google-slides.md,
+                  docs/keynote.md.
+                </>
+              )}
             </p>
           </div>
           <div className="settings-section" role="none">

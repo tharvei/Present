@@ -21,10 +21,12 @@ export type PresentPowerStatus = {
 }
 
 export type PresentApi = {
+  /** Node process.platform from the main/preload process. */
+  platform: NodeJS.Platform
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
-  /** Read .pptx/.pdf bytes, or convert .key → PPTX bytes. */
+  /** Read .pptx/.pdf bytes, or convert .key → PPTX bytes (Keynote/LibreOffice). */
   readFile: (filePath: string) => Promise<Uint8Array>
   /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
@@ -52,6 +54,7 @@ export type PresentApi = {
 }
 
 const api: PresentApi = {
+  platform: process.platform,
   ready: () => ipcRenderer.invoke('present:renderer-ready'),
   openDialog: () => ipcRenderer.invoke('present:open-dialog'),
   openPath: (filePath: string) => ipcRenderer.invoke('present:open-path', filePath),

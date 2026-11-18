@@ -101,10 +101,20 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px 0 78px;
+  /* Default / Windows / Linux: no mac traffic-light inset. */
+  padding: 0 16px 0 16px;
   border-bottom: 1px solid var(--title-rule);
   -webkit-app-region: drag;
   user-select: none;
+}
+
+/* macOS hiddenInset traffic lights need left inset; Windows uses titleBarOverlay on the right. */
+html.platform-darwin .titlebar {
+  padding-left: 78px;
+}
+
+html.platform-win32 .titlebar {
+  padding-right: 140px;
 }
 
 .titlebar-actions,
@@ -323,11 +333,15 @@ button {
 .error-banner {
   flex: 0 0 auto;
   margin: 0;
-  padding: 8px 16px 8px 78px;
+  padding: 8px 16px;
   background: var(--error-banner-bg);
   color: var(--error-banner-ink);
   border-bottom: 1px solid var(--error-banner-border);
   font-size: 0.85rem;
+}
+
+html.platform-darwin .error-banner {
+  padding-left: 78px;
 }
 
 .workspace {
