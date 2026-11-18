@@ -36,6 +36,8 @@ await run('npx', [
   'electron-builder',
   '--win',
   '--arm64',
+  '--publish',
+  'never',
   `--config.directories.output=${outDir}`,
 ])
 await run('node', ['./scripts/copy-release-artifacts.mjs'])

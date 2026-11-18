@@ -1,9 +1,10 @@
 name: Windows arm64
 
 on:
-  push:
-    branches: [main, 'cursor/**']
+  # Avoid double-running the same head on push + pull_request for branch PRs.
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
