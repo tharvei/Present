@@ -1,8 +1,18 @@
+/**
+ * macOS-only repair: incomplete @electron/get + extract-zip can leave
+ * Electron.app without Frameworks. Windows/Linux use electron's own install.js
+ * during the electron package install — do not re-import it here (Windows
+ * absolute paths are not valid ESM import specifiers without file://).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
+
+if (process.platform !== 'darwin') {
+  process.exit(0)
+}
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const electronDir = path.join(root, 'node_modules', 'electron')
@@ -51,7 +61,7 @@ if (fs.existsSync(macBinary) && fs.existsSync(framework)) {
 // Incomplete extract from @electron/get + extract-zip has been observed;
 // fall back to system unzip from the local cache when Frameworks are missing.
 const zip = findCachedZip()
-if (zip && process.platform === 'darwin') {
+if (zip) {
   fs.rmSync(distDir, { recursive: true, force: true })
   fs.mkdirSync(distDir, { recursive: true })
   execFileSync('unzip', ['-q', zip, '-d', distDir], { stdio: 'inherit' })
@@ -62,5 +72,5 @@ if (zip && process.platform === 'darwin') {
 
 const installJs = path.join(electronDir, 'install.js')
 if (fs.existsSync(installJs)) {
-  await import(installJs)
+  await import(pathToFileURL(installJs).href)
 }

@@ -7,12 +7,14 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { releaseOutDir } from './release-out-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const outDir = releaseOutDir()
 
 process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false'
 console.log('[dist:win:unsigned] CSC_IDENTITY_AUTO_DISCOVERY=false')
-console.log('[dist:win:unsigned] output: /tmp/present-electron-release → release/')
+console.log('[dist:win:unsigned] output:', outDir, '→ release/')
 
 function run(cmd, args) {
   return new Promise((resolve, reject) => {
@@ -30,6 +32,11 @@ function run(cmd, args) {
 }
 
 await run('npm', ['run', 'build'])
-await run('npx', ['electron-builder', '--win', '--arm64'])
+await run('npx', [
+  'electron-builder',
+  '--win',
+  '--arm64',
+  `--config.directories.output=${outDir}`,
+])
 await run('node', ['./scripts/copy-release-artifacts.mjs'])
 console.log('[dist:win:unsigned] done — artifact is UNSIGNED')

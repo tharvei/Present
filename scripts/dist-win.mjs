@@ -14,10 +14,11 @@ import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { releaseOutDir } from './release-out-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const envFile = path.join(root, '.env.signing.local')
-const outDir = '/tmp/present-electron-release'
+const outDir = releaseOutDir()
 
 function loadEnvFile(filePath) {
   if (!existsSync(filePath)) return
@@ -81,7 +82,12 @@ function run(cmd, args) {
 }
 
 await run('npm', ['run', 'build'])
-await run('npx', ['electron-builder', '--win', '--arm64'])
+await run('npx', [
+  'electron-builder',
+  '--win',
+  '--arm64',
+  `--config.directories.output=${outDir}`,
+])
 
 const localRelease = path.join(root, 'release')
 mkdirSync(localRelease, { recursive: true })
