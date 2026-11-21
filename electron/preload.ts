@@ -46,6 +46,14 @@ export type PresentApi = {
   presentPowerStatus: () => Promise<PresentPowerStatus>
   /** LibreOffice headless PPTX → PDF for Raster stage. */
   convertPptxToPdf: (bytes: Uint8Array) => Promise<Uint8Array>
+  /**
+   * Read a pdf.js CMap / standard-font / wasm file from packaged dist/pdfjs
+   * (or node_modules in dev). Used because file:// cannot fetch for the worker.
+   */
+  readPdfjsResource: (
+    kind: 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl',
+    filename: string,
+  ) => Promise<Uint8Array>
   onFileOpened: (cb: (filePath: string) => void) => () => void
   onToggleFilmstrip: (cb: () => void) => () => void
   onOpenGoogleSlides: (cb: () => void) => () => void
@@ -69,6 +77,8 @@ const api: PresentApi = {
   setPresenting: (active) => ipcRenderer.invoke('present:set-presenting', active),
   presentPowerStatus: () => ipcRenderer.invoke('present:present-power-status'),
   convertPptxToPdf: (bytes) => ipcRenderer.invoke('present:convert-pptx-pdf', bytes),
+  readPdfjsResource: (kind, filename) =>
+    ipcRenderer.invoke('present:pdfjs-resource', kind, filename),
   onFileOpened: (cb) => {
     const handler = (_: Electron.IpcRendererEvent, filePath: string) => cb(filePath)
     ipcRenderer.on('present:file-opened', handler)

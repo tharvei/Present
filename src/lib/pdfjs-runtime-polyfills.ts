@@ -2,6 +2,7 @@
  * pdfjs-dist 5.7+ uses ES2024 APIs not yet in Electron 37 (Chromium 138):
  * - Uint8Array#toHex (fingerprints)
  * - Map#getOrInsertComputed (internal caches / render)
+ * - Math.sumPrecise (font glyph / table size math in the worker)
  * Apply in the renderer and in the dedicated worker entry before pdf.worker loads.
  */
 
@@ -51,6 +52,23 @@ export function ensurePdfjsRuntimePolyfills(): void {
       const value = callbackFn(key)
       this.set(key, value)
       return value
+    }
+  }
+
+  const math = Math as Math & { sumPrecise?: (values: ArrayLike<number>) => number }
+  if (typeof math.sumPrecise !== 'function') {
+    // Electron 37 lacks Math.sumPrecise; pdf.js uses it for font/table sizes.
+    // Compensated summation is enough for glyph metrics (not a crypto use).
+    math.sumPrecise = function sumPrecise(values: ArrayLike<number>): number {
+      let sum = 0
+      let correction = 0
+      for (let i = 0; i < values.length; i++) {
+        const value = Number(values[i])
+        const t = sum + value
+        correction += Math.abs(sum) >= Math.abs(value) ? sum - t + value : value - t + sum
+        sum = t
+      }
+      return sum + correction
     }
   }
 }

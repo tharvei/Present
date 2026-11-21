@@ -31,6 +31,7 @@ import {
   readLastOpenDirectory,
   rememberOpenDirectoryFromFile,
 } from './last-open-dir'
+import { readPdfjsResource } from './pdfjs-resources'
 import { assertReadablePresentationPath } from './safe-path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
@@ -508,4 +509,8 @@ ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => 
     throw new Error('Presentation is too large to rasterize.')
   }
   return convertPptxToPdf(bytes)
+})
+
+ipcMain.handle('present:pdfjs-resource', async (_event, kind: unknown, filename: unknown) => {
+  return readPdfjsResource(kind, filename, process.env.DIST)
 })
