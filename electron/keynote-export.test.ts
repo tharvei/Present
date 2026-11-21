@@ -37,7 +37,10 @@ describe('Keynote open support', () => {
   it('wires .key into the open dialog, safe-path, and read-file convert path', () => {
     const main = readFileSync(path.join(root, 'electron/main.ts'), 'utf8')
     const safe = readFileSync(path.join(root, 'electron/safe-path.ts'), 'utf8')
-    expect(main).toMatch(/extensions:\s*\[[^\]]*key/)
+    // Open dialog advertises Keynote on darwin only; convert path stays available for LO fallback.
+    expect(main).toMatch(/openDialogFilters/)
+    expect(main).toMatch(/['"]key['"]/)
+    expect(main).toMatch(/process\.platform === ['"]darwin['"]/)
     expect(main).toMatch(/convertKeynoteToPptx/)
     expect(main).toMatch(/present:keynote-status/)
     expect(safe).toMatch(/\.key/)

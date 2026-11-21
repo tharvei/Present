@@ -10,7 +10,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
-const CANDIDATES = [
+const UNIX_CANDIDATES = [
   'soffice',
   'libreoffice',
   '/Applications/LibreOffice.app/Contents/MacOS/soffice',
@@ -18,6 +18,42 @@ const CANDIDATES = [
   '/opt/homebrew/bin/soffice',
   '/usr/bin/soffice',
 ]
+
+function windowsSofficeCandidates(): string[] {
+  const fromEnv = [
+    process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, 'Programs', 'LibreOffice', 'program', 'soffice.exe')
+      : null,
+    process.env.PROGRAMFILES
+      ? path.join(process.env.PROGRAMFILES, 'LibreOffice', 'program', 'soffice.exe')
+      : null,
+    process.env['ProgramFiles(x86)']
+      ? path.join(process.env['ProgramFiles(x86)'], 'LibreOffice', 'program', 'soffice.exe')
+      : null,
+  ].filter((p): p is string => Boolean(p))
+  return [
+    'soffice',
+    'soffice.exe',
+    'libreoffice',
+    'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+    'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+    ...fromEnv,
+  ]
+}
+
+function sofficeCandidates(): string[] {
+  return process.platform === 'win32' ? windowsSofficeCandidates() : UNIX_CANDIDATES
+}
+
+function missingSofficeHint(): string {
+  if (process.platform === 'win32') {
+    return 'Install LibreOffice to enable the Raster stage (Windows: LibreOffice from libreoffice.org → Program Files\\LibreOffice\\program\\soffice.exe).'
+  }
+  if (process.platform === 'darwin') {
+    return 'Install LibreOffice to enable the Raster stage (macOS: LibreOffice.app, or brew install --cask libreoffice).'
+  }
+  return 'Install LibreOffice to enable the Raster stage (soffice on PATH, e.g. apt install libreoffice).'
+}
 
 export type SofficeStatus = {
   available: boolean
@@ -36,10 +72,14 @@ async function whichOnPath(name: string): Promise<string | null> {
   return null
 }
 
+function isFilesystemCandidate(candidate: string): boolean {
+  return candidate.includes('/') || candidate.includes('\\') || path.isAbsolute(candidate)
+}
+
 export async function resolveSofficePath(): Promise<string | null> {
   if (cachedBinary !== undefined) return cachedBinary
-  for (const candidate of CANDIDATES) {
-    if (candidate.includes(path.sep) || candidate.startsWith('/')) {
+  for (const candidate of sofficeCandidates()) {
+    if (isFilesystemCandidate(candidate)) {
       if (existsSync(candidate)) {
         cachedBinary = candidate
         return candidate
@@ -64,8 +104,7 @@ export async function getSofficeStatus(): Promise<SofficeStatus> {
   return {
     available: false,
     path: null,
-    hint:
-      'Install LibreOffice to enable the Raster stage (macOS: LibreOffice.app, or brew install --cask libreoffice).',
+    hint: missingSofficeHint(),
   }
 }
 

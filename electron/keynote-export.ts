@@ -118,15 +118,26 @@ export async function getKeynoteStatus(): Promise<KeynoteStatus> {
   const keynoteApp = isKeynoteAppInstalled()
   const soffice = await resolveSofficePath()
   const libreOffice = Boolean(soffice)
+  // Keynote.app Automation is mac-only. Windows/Linux never promise Keynote — LibreOffice
+  // may still import .key when soffice exists; otherwise export PPTX/PDF on a Mac.
   const available = keynoteApp || libreOffice
   let hint: string | null = null
   if (!available) {
+    if (process.platform === 'darwin') {
+      hint =
+        'Install Keynote (App Store) to open .key files, or LibreOffice for a lower-fidelity fallback. See docs/keynote.md.'
+    } else if (process.platform === 'win32') {
+      hint =
+        'Windows builds open PPTX, PDF, and Google Slides links. Keynote (.key) is not a Windows open path — export to PPTX/PDF on a Mac, or install LibreOffice for a lower-fidelity .key import. See docs/keynote.md.'
+    } else {
+      hint =
+        'Opening .key requires LibreOffice (libetonyek). Install LibreOffice, or export to PPTX/PDF from Keynote on a Mac. See docs/keynote.md.'
+    }
+  } else if (!keynoteApp && libreOffice) {
     hint =
       process.platform === 'darwin'
-        ? 'Install Keynote (App Store) to open .key files, or LibreOffice for a lower-fidelity fallback. See docs/keynote.md.'
-        : 'Opening .key requires LibreOffice (libetonyek). Install LibreOffice, or export to PPTX/PDF from Keynote on a Mac. See docs/keynote.md.'
-  } else if (!keynoteApp && libreOffice) {
-    hint = 'Keynote.app not found — using LibreOffice import (lower fidelity).'
+        ? 'Keynote.app not found — using LibreOffice import (lower fidelity).'
+        : 'Using LibreOffice to import .key (lower fidelity). Prefer exporting PPTX/PDF from Keynote on a Mac.'
   }
   return { available, keynoteApp, libreOffice, hint }
 }

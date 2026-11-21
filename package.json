@@ -17,7 +17,9 @@
     "postinstall": "node ./scripts/ensure-electron-path.mjs",
     "dist:mac": "node ./scripts/dist-mac.mjs",
     "dist:mac:unsigned": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip && node ./scripts/copy-release-artifacts.mjs",
-    "dist:mas": "node ./scripts/dist-mas.mjs"
+    "dist:mas": "node ./scripts/dist-mas.mjs",
+    "dist:win": "node ./scripts/dist-win.mjs",
+    "dist:win:unsigned": "node ./scripts/dist-win-unsigned.mjs"
   },
   "dependencies": {
     "@aiden0z/pptx-renderer": "^1.4.0",
@@ -81,6 +83,20 @@
         "NSCameraUsageDescription": "Present shows your camera as a Cameo overlay on the stage."
       }
     },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["arm64"]
+        }
+      ],
+      "artifactName": "Present-${version}-${os}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
@@ -94,6 +110,10 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
       }
     ]
   }

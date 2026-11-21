@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-/** Copy electron-builder dmg/zip artifacts from /tmp into ./release. */
+/** Copy electron-builder dmg/zip/exe artifacts from the pack output into ./release. */
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { releaseOutDir } from './release-out-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const outDir = '/tmp/present-electron-release'
+const outDir = releaseOutDir()
 const localRelease = path.join(root, 'release')
-const artifactRe = /\.(dmg|zip|blockmap|yml|yaml|json)$/i
+const artifactRe = /\.(dmg|zip|exe|blockmap|yml|yaml|json)$/i
 
 if (!existsSync(outDir)) {
   console.warn('[copy-release] missing', outDir)

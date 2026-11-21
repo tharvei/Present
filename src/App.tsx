@@ -78,7 +78,19 @@ export default function App() {
   const [rasterPdf, setRasterPdf] = useState<ArrayBuffer | null>(null)
   const [rasterBusy, setRasterBusy] = useState(false)
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
+  const platform = window.present?.platform
+  const isMac = platform === 'darwin'
+  // Keynote is a macOS open path only; Windows UX stays PPTX/PDF/Link.
+  const keynoteOpenSupported = !platform || platform === 'darwin'
   const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.remove('platform-darwin', 'platform-win32', 'platform-linux')
+    if (platform === 'darwin' || platform === 'win32' || platform === 'linux') {
+      root.classList.add(`platform-${platform}`)
+    }
+  }, [platform])
 
   useEffect(() => {
     storeStageEnginePreference(stageEnginePreference)
@@ -506,6 +518,7 @@ export default function App() {
             sofficeAvailable={sofficeAvailable}
             sofficeHint={sofficeHint}
             showAnnotateTools={Boolean(deck)}
+            keynoteOpenSupported={keynoteOpenSupported}
           />
         </div>
       </header>
@@ -617,7 +630,9 @@ export default function App() {
                     : loading
                       ? loadingLabel
                       : engineReady
-                        ? 'Open .pptx / .pdf / .key'
+                        ? keynoteOpenSupported
+                          ? 'Open .pptx / .pdf / .key'
+                          : 'Open .pptx / .pdf'
                         : 'Preparing engine…'}
                 </button>
                 <button
@@ -630,7 +645,9 @@ export default function App() {
                 </button>
               </div>
               <p className="empty-hint">
-                ⌘O open · ⌘⇧O Link · arrows · N notes · B/W blank · F fullscreen
+                {isMac
+                  ? '⌘O open · ⌘⇧O Link · arrows · N notes · B/W blank · F fullscreen'
+                  : 'Ctrl+O open · Ctrl+Shift+O Link · arrows · N notes · B/W blank · F fullscreen'}
               </p>
             </div>
             <p className="empty-credit">By Trygve Harvei, 2026 MIT License</p>
