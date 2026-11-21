@@ -10,6 +10,7 @@ import type { AnnotateMode, AnnotateStroke } from '@/lib/annotate'
 import type { BlankStageMode } from '@/lib/blank-stage'
 import { FilmstripItemButton } from './FilmstripItemButton'
 import { ensureFilmstripItemVisible } from '@/lib/filmstrip-scroll'
+import { createPdfjsDocumentParams } from '@/lib/pdfjs-document'
 import { shouldIgnoreStageNavKey } from '@/lib/stage-keys'
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl
@@ -108,7 +109,7 @@ export function PdfDeckWorkspace({
     let loaded: PDFDocumentProxy | null = null
     void (async () => {
       try {
-        const task = getDocument({ data: source.slice(0) })
+        const task = getDocument(createPdfjsDocumentParams(source.slice(0)))
         loaded = await task.promise
         if (cancelled) {
           await loaded.destroy()

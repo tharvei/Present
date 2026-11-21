@@ -37,4 +37,9 @@ describe('PDF paint / Draw race guards', () => {
     expect(pdfSrc).toMatch(/\}, \[source\]\)/)
     expect(pdfSrc).not.toMatch(/\}, \[source, onError, onReady\]\)/)
   })
+
+  it('opens PDFs with shipped cmaps/fonts (not bare getDocument data)', () => {
+    expect(pdfSrc).toMatch(/createPdfjsDocumentParams/)
+    expect(pdfSrc).not.toMatch(/getDocument\(\{\s*data:\s*source\.slice\(0\)\s*\}\)/)
+  })
 })

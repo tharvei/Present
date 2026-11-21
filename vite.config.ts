@@ -51,6 +51,38 @@ function pptxWorkerAssets(): Plugin {
   }
 }
 
+/**
+ * Copy pdf.js cmaps / standard_fonts / wasm into dist/pdfjs so electron-builder
+ * ships them inside asar (build.files includes dist). Main reads them over IPC
+ * because packaged file:// pages cannot useWorkerFetch (http/https only).
+ */
+function pdfjsAssetCopy(): Plugin {
+  const pdfjsRoot = path.join(rootDir, 'node_modules/pdfjs-dist')
+  const assetDirs = ['cmaps', 'standard_fonts', 'wasm'] as const
+
+  function copyInto(destRoot: string) {
+    for (const dir of assetDirs) {
+      const from = path.join(pdfjsRoot, dir)
+      if (!fs.existsSync(from)) {
+        throw new Error(`[present-pdfjs-assets] missing ${from}`)
+      }
+      const to = path.join(destRoot, 'pdfjs', dir)
+      fs.mkdirSync(path.dirname(to), { recursive: true })
+      fs.cpSync(from, to, { recursive: true })
+    }
+  }
+
+  return {
+    name: 'present-pdfjs-assets',
+    closeBundle() {
+      const outDir = path.join(rootDir, 'dist')
+      // Renderer build writes dist/; electron main/preload builds also hit closeBundle.
+      if (!fs.existsSync(outDir)) return
+      copyInto(outDir)
+    },
+  }
+}
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -69,6 +101,7 @@ export default defineConfig({
   plugins: [
     react(),
     pptxWorkerAssets(),
+    pdfjsAssetCopy(),
     electron({
       main: {
         entry: 'electron/main.ts',
