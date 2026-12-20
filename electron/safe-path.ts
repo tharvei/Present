@@ -23,6 +23,9 @@ async function packageByteSize(root: string): Promise<number> {
         throw new Error('Keynote package is too large to open.')
       }
       const full = path.join(dir, entry.name)
+      if (entry.isSymbolicLink()) {
+        throw new Error('Keynote package contains a symbolic link.')
+      }
       if (entry.isDirectory()) {
         stack.push(full)
       } else if (entry.isFile()) {

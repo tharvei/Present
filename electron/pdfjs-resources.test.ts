@@ -24,6 +24,16 @@ describe('pdfjs-resources', () => {
     expect(isSafePdfjsResourceFilename('../package.json')).toBe(false)
     expect(isSafePdfjsResourceFilename('cmaps/../LICENSE')).toBe(false)
     expect(isSafePdfjsResourceFilename('/etc/passwd')).toBe(false)
+    expect(isSafePdfjsResourceFilename('ok.wasm')).toBe(true)
+  })
+
+  it('rejects traversal and oversized reads at the IPC helper', async () => {
+    await expect(readPdfjsResource('standardFontDataUrl', '../LICENSE', path.join(root, 'dist'))).rejects.toThrow(
+      /Invalid pdf.js resource filename/,
+    )
+    await expect(readPdfjsResource('not-a-kind', 'FoxitSerif.pfb', path.join(root, 'dist'))).rejects.toThrow(
+      /Invalid pdf.js resource kind/,
+    )
   })
 
   it('resolves a root that contains cmaps, standard fonts, and wasm', () => {

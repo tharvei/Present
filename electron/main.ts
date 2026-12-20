@@ -18,13 +18,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import {
-  GOOGLE_SLIDES_SHARE_HINT,
-  googleSlidesDisplayName,
-  googleSlidesExportPptxUrls,
-  isPptxZip,
-  parseGoogleSlidesUrl,
-} from '../src/lib/google-slides'
 import { convertKeynoteToPptx, getKeynoteStatus, isKeynotePath } from './keynote-export'
 import { convertPptxToPdf, getSofficeStatus } from './libreoffice'
 import {
@@ -34,6 +27,12 @@ import {
 import { readPdfjsResource } from './pdfjs-resources'
 import { assertReadablePresentationPath } from './safe-path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
+import { fetchPublicGoogleSlidesPptx } from './google-slides-fetch'
+import { isTrustedIpcSender } from './ipc-guard'
+import { isAllowedRendererNavigation } from './renderer-navigation'
+
+/** Must run before app ready so every renderer is sandboxed. */
+app.enableSandbox()
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -93,34 +92,53 @@ function applyDockIcon() {
   }
 }
 
-function isAllowedRendererNavigation(url: string): boolean {
-  const devServer = process.env.VITE_DEV_SERVER_URL
-  if (devServer && (url === devServer || url.startsWith(`${devServer}/`))) return true
-  try {
-    const parsed = new URL(url)
-    if (parsed.protocol !== 'file:') return false
-    const dist = process.env.DIST
-    if (!dist) return false
-    const filePath = fileURLToPath(parsed)
-    const rel = path.relative(path.resolve(dist), filePath)
-    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
-  } catch {
-    return false
+function assertTrustedIpc(event: Electron.IpcMainInvokeEvent) {
+  const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
+  if (!isTrustedIpcSender(event.sender, contents, !contents)) {
+    throw new Error('Untrusted IPC sender.')
   }
 }
 
-function sendOpen(filePath: string) {
+function hardenWebContents(contents: Electron.WebContents) {
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  const blockDisallowed = (event: { preventDefault: () => void }, url: string) => {
+    if (
+      !isAllowedRendererNavigation(url, {
+        distDir: process.env.DIST,
+        devServerUrl: process.env.VITE_DEV_SERVER_URL,
+      })
+    ) {
+      event.preventDefault()
+    }
+  }
+  contents.on('will-navigate', (event, url) => blockDisallowed(event, url))
+  contents.on('will-redirect', (event, url) => blockDisallowed(event, url))
+  contents.on('will-frame-navigate', (event) => {
+    blockDisallowed(event, event.url)
+  })
+  contents.on('will-attach-webview', (event) => {
+    event.preventDefault()
+  })
+}
+
+async function sendOpen(filePath: string) {
+  let safePath: string
+  try {
+    safePath = await assertReadablePresentationPath(filePath)
+  } catch {
+    return
+  }
   // Remember folder for the next Open dialog (local files only).
-  void rememberOpenDirectoryFromFile(filePath)
+  void rememberOpenDirectoryFromFile(safePath)
   if (!mainWindow || mainWindow.isDestroyed()) {
-    pendingOpenPath = filePath
+    pendingOpenPath = safePath
     return
   }
   if (!rendererReady) {
-    pendingOpenPath = filePath
+    pendingOpenPath = safePath
     return
   }
-  mainWindow.webContents.send('present:file-opened', filePath)
+  mainWindow.webContents.send('present:file-opened', safePath)
 }
 
 function windowChromeOptions(): Electron.BrowserWindowConstructorOptions {
@@ -164,16 +182,9 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
+      allowRunningInsecureContent: false,
+      navigateOnDragDrop: false,
     },
-  })
-
-  // Deny popups / unexpected navigations (defense in depth if renderer is compromised).
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isAllowedRendererNavigation(url)) event.preventDefault()
-  })
-  mainWindow.webContents.on('will-attach-webview', (event) => {
-    event.preventDefault()
   })
 
   mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
@@ -240,7 +251,7 @@ function buildMenu() {
           accelerator: 'CmdOrCtrl+O',
           click: () => {
             void openPresentationDialog().then((filePath) => {
-              if (filePath) sendOpen(filePath)
+              if (filePath) void sendOpen(filePath)
             })
           },
         },
@@ -290,9 +301,13 @@ function buildMenu() {
             mainWindow.setFullScreen(!mainWindow.isFullScreen())
           },
         },
-        { type: 'separator' },
-        { role: 'reload' },
-        { role: 'toggleDevTools' },
+        ...(!app.isPackaged || process.env.PRESENT_DEVTOOLS === '1'
+          ? [
+              { type: 'separator' as const },
+              { role: 'reload' as const },
+              { role: 'toggleDevTools' as const },
+            ]
+          : []),
       ],
     },
     {
@@ -339,13 +354,25 @@ async function openPresentationDialog(): Promise<string | null> {
   })
   if (result.canceled || result.filePaths.length === 0) return null
   const chosen = result.filePaths[0]
-  void rememberOpenDirectoryFromFile(chosen)
+  const safePath = await assertReadablePresentationPath(chosen)
+  void rememberOpenDirectoryFromFile(safePath)
   // Return the path only — the titlebar Open handler loads it from the invoke
   // result. Menu / ⌘O callers broadcast via sendOpen after this resolves.
-  return chosen
+  return safePath
 }
 
 app.whenReady().then(() => {
+  app.on('web-contents-created', (_event, contents) => {
+    // Full navigation allowlist on app windows only — DevTools is type "remote".
+    if (contents.getType() === 'window') {
+      hardenWebContents(contents)
+      return
+    }
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.on('will-attach-webview', (event) => {
+      event.preventDefault()
+    })
+  })
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
     const fromOurWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents)
     callback(fromOurWindow && permission === 'media')
@@ -375,23 +402,34 @@ app.on('before-quit', () => {
   stopPresentPowerBlocker()
 })
 
-ipcMain.handle('present:renderer-ready', () => {
+ipcMain.handle('present:renderer-ready', async (event) => {
+  assertTrustedIpc(event)
   rendererReady = true
   const queued = pendingOpenPath
   pendingOpenPath = null
-  // Return the queued path once; the renderer loads it directly (avoid double event).
-  return queued
+  if (!queued) return null
+  try {
+    // Return the queued path once; the renderer loads it directly (avoid double event).
+    return await assertReadablePresentationPath(queued)
+  } catch {
+    return null
+  }
 })
 
-ipcMain.handle('present:open-dialog', async () => openPresentationDialog())
+ipcMain.handle('present:open-dialog', async (event) => {
+  assertTrustedIpc(event)
+  return openPresentationDialog()
+})
 
-ipcMain.handle('present:open-path', async (_event, filePath: string) => {
+ipcMain.handle('present:open-path', async (event, filePath: string) => {
+  assertTrustedIpc(event)
   const safePath = await assertReadablePresentationPath(filePath)
-  sendOpen(safePath)
+  await sendOpen(safePath)
   return safePath
 })
 
-ipcMain.handle('present:read-file', async (_event, filePath: string) => {
+ipcMain.handle('present:read-file', async (event, filePath: string) => {
+  assertTrustedIpc(event)
   const safePath = await assertReadablePresentationPath(filePath)
   // Keynote → PPTX via Keynote.app (or LibreOffice fallback); renderer opens as PPTX.
   if (isKeynotePath(safePath)) {
@@ -402,87 +440,32 @@ ipcMain.handle('present:read-file', async (_event, filePath: string) => {
   return new Uint8Array(buf)
 })
 
-ipcMain.handle('present:keynote-status', async () => getKeynoteStatus())
-
-ipcMain.handle('present:fetch-google-slides', async (_event, rawUrl: string) => {
-  if (typeof rawUrl !== 'string' || rawUrl.trim().length === 0) {
-    throw new Error('Paste a Google Slides URL.')
-  }
-  const ref = parseGoogleSlidesUrl(rawUrl)
-  if (!ref) {
-    throw new Error(
-      'Unrecognized Google Slides URL. Use a Share / Drive link like https://docs.google.com/presentation/d/FILE_ID/… or https://drive.google.com/file/d/FILE_ID/…',
-    )
-  }
-
-  let exportUrls: string[]
-  try {
-    exportUrls = googleSlidesExportPptxUrls(ref)
-  } catch (err) {
-    throw err instanceof Error ? err : new Error(String(err))
-  }
-
-  const headers = {
-    Accept:
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation,application/octet-stream,*/*',
-    'User-Agent':
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  }
-
-  let lastStatus = 0
-  let sawAuthWall = false
-
-  for (const exportUrl of exportUrls) {
-    const response = await fetch(exportUrl, { redirect: 'follow', headers })
-    lastStatus = response.status
-
-    // Restricted decks often return 401/403; some share states surface as 404 on export.
-    if (response.status === 401 || response.status === 403 || response.status === 404) {
-      sawAuthWall = true
-      continue
-    }
-    if (!response.ok) continue
-
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (!isPptxZip(buffer)) {
-      sawAuthWall = true
-      continue
-    }
-
-    const disposition = response.headers.get('content-disposition') ?? ''
-    const titleMatch =
-      /filename\*=UTF-8''([^;]+)|filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
-    const rawTitle = decodeURIComponent(
-      (titleMatch?.[1] || titleMatch?.[2] || titleMatch?.[3] || '').trim(),
-    )
-
-    return {
-      bytes: new Uint8Array(buffer),
-      fileId: ref.fileId,
-      sourceUrl: ref.sourceUrl,
-      fileName: googleSlidesDisplayName(ref, rawTitle || undefined),
-    }
-  }
-
-  // v0.3.0: public / anyone-with-link export only (no Google OAuth).
-  if (sawAuthWall || lastStatus === 401 || lastStatus === 403 || lastStatus === 404) {
-    throw new Error(GOOGLE_SLIDES_SHARE_HINT)
-  }
-  throw new Error(
-    `Google Slides export failed (HTTP ${lastStatus || 'unknown'}). ${GOOGLE_SLIDES_SHARE_HINT}`,
-  )
+ipcMain.handle('present:keynote-status', async (event) => {
+  assertTrustedIpc(event)
+  return getKeynoteStatus()
 })
 
-ipcMain.handle('present:toggle-fullscreen', () => {
+ipcMain.handle('present:fetch-google-slides', async (event, rawUrl: string) => {
+  assertTrustedIpc(event)
+  // v0.3.0: public / anyone-with-link export only (no Google OAuth).
+  return fetchPublicGoogleSlidesPptx(rawUrl)
+})
+
+ipcMain.handle('present:toggle-fullscreen', (event) => {
+  assertTrustedIpc(event)
   if (!mainWindow) return false
   // Explicitly keep window on its current display.
   mainWindow.setFullScreen(!mainWindow.isFullScreen())
   return mainWindow.isFullScreen()
 })
 
-ipcMain.handle('present:is-fullscreen', () => mainWindow?.isFullScreen() ?? false)
+ipcMain.handle('present:is-fullscreen', (event) => {
+  assertTrustedIpc(event)
+  return mainWindow?.isFullScreen() ?? false
+})
 
-ipcMain.handle('present:request-camera', async () => {
+ipcMain.handle('present:request-camera', async (event) => {
+  assertTrustedIpc(event)
   if (process.platform === 'darwin') {
     const status = systemPreferences.getMediaAccessStatus('camera')
     if (status === 'granted') return true
@@ -492,15 +475,23 @@ ipcMain.handle('present:request-camera', async () => {
   return true
 })
 
-ipcMain.handle('present:soffice-status', async () => getSofficeStatus())
+ipcMain.handle('present:soffice-status', async (event) => {
+  assertTrustedIpc(event)
+  return getSofficeStatus()
+})
 
-ipcMain.handle('present:set-presenting', (_event, active: unknown) => {
+ipcMain.handle('present:set-presenting', (event, active: unknown) => {
+  assertTrustedIpc(event)
   return setPresentingActive(Boolean(active))
 })
 
-ipcMain.handle('present:present-power-status', () => getPresentPowerStatus())
+ipcMain.handle('present:present-power-status', (event) => {
+  assertTrustedIpc(event)
+  return getPresentPowerStatus()
+})
 
-ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => {
+ipcMain.handle('present:convert-pptx-pdf', async (event, bytes: Uint8Array) => {
+  assertTrustedIpc(event)
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
     throw new Error('Missing PPTX bytes for LibreOffice conversion.')
   }
@@ -511,6 +502,7 @@ ipcMain.handle('present:convert-pptx-pdf', async (_event, bytes: Uint8Array) => 
   return convertPptxToPdf(bytes)
 })
 
-ipcMain.handle('present:pdfjs-resource', async (_event, kind: unknown, filename: unknown) => {
+ipcMain.handle('present:pdfjs-resource', async (event, kind: unknown, filename: unknown) => {
+  assertTrustedIpc(event)
   return readPdfjsResource(kind, filename, process.env.DIST)
 })
