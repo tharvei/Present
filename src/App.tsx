@@ -34,7 +34,9 @@ import {
 import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/blank-stage'
 import { formatBridgeError, isKeynoteFileName } from '@/lib/bridge-error'
 import { isPdfBytes, isPdfFileName } from '@/lib/pdf-deck'
+import { isMarkdownFileName } from '@/lib/markdown-deck'
 import { PdfDeckWorkspace } from './components/PdfDeckWorkspace'
+import { MarkdownDeckWorkspace } from './components/MarkdownDeckWorkspace'
 import presentIcon from '@/assets/present-icon.png'
 
 function fileNameFromPath(filePath: string): string {
@@ -45,7 +47,7 @@ type OpenDeck = {
   filePath: string
   fileName: string
   source: ArrayBuffer
-  kind: 'pptx' | 'pdf'
+  kind: 'pptx' | 'pdf' | 'markdown'
 }
 
 export default function App() {
@@ -80,7 +82,7 @@ export default function App() {
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
   const platform = window.present?.platform
   const isMac = platform === 'darwin'
-  // Keynote is a macOS open path only; Windows UX stays PPTX/PDF/Link.
+  // Keynote is a macOS open path only; Windows UX is PPTX/PDF/Markdown/Link.
   const keynoteOpenSupported = !platform || platform === 'darwin'
   const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
 
@@ -108,9 +110,15 @@ export default function App() {
   }, [deck, fullscreen])
 
   useEffect(() => {
-    if (!deck || deck.kind === 'pdf') {
+    if (!deck || deck.kind === 'pdf' || deck.kind === 'markdown') {
       setAutoPick(null)
-      setAutoReason(deck?.kind === 'pdf' ? 'PDF pages (raster)' : null)
+      setAutoReason(
+        deck?.kind === 'pdf'
+          ? 'PDF pages (raster)'
+          : deck?.kind === 'markdown'
+            ? 'Markdown slides'
+            : null,
+      )
       return
     }
     if (stageEnginePreference !== 'auto') {
@@ -287,8 +295,11 @@ export default function App() {
       const copy = new Uint8Array(bytes.byteLength)
       copy.set(bytes)
       const source = copy.buffer
-      const kind: OpenDeck['kind'] =
-        isPdfFileName(fileName) || isPdfBytes(copy) ? 'pdf' : 'pptx'
+      const kind: OpenDeck['kind'] = isMarkdownFileName(fileName)
+        ? 'markdown'
+        : isPdfFileName(fileName) || isPdfBytes(copy)
+          ? 'pdf'
+          : 'pptx'
       setDeck({
         filePath,
         fileName,
@@ -542,7 +553,32 @@ export default function App() {
 
       <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
-          deck.kind === 'pdf' || (resolvedStageEngine === 'raster' && rasterPdf) ? (
+          deck.kind === 'markdown' ? (
+            <MarkdownDeckWorkspace
+              key={`${deck.filePath}-md`}
+              source={deck.source}
+              fileName={deck.fileName}
+              filmstripCollapsed={filmstripCollapsed}
+              pointerEnabled={pointerEnabled}
+              cameoEnabled={cameoEnabled}
+              annotateMode={annotateMode}
+              annotateColor={annotateColor}
+              annotateWidth={annotateWidth}
+              annotateClearRef={clearAnnotateRef}
+              onAnnotateCanClearChange={setCanClearAnnotate}
+              notesOpen={notesOpen}
+              onToggleNotes={() => setNotesOpen((v) => !v)}
+              blankMode={blankMode}
+              onBlankModeChange={setBlankMode}
+              onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+              onCameoDenied={(message) => {
+                setCameoEnabled(false)
+                setError(message)
+              }}
+              onError={(message) => setError(message)}
+              onReady={(count) => console.info('[present] markdown slides', count)}
+            />
+          ) : deck.kind === 'pdf' || (resolvedStageEngine === 'raster' && rasterPdf) ? (
             <PdfDeckWorkspace
               key={`${deck.filePath}-pdf-${resolvedStageEngine === 'raster' ? 'raster' : 'file'}`}
               source={deck.kind === 'pdf' ? deck.source : rasterPdf!}
@@ -631,8 +667,8 @@ export default function App() {
                       ? loadingLabel
                       : engineReady
                         ? keynoteOpenSupported
-                          ? 'Open .pptx / .pdf / .key'
-                          : 'Open .pptx / .pdf'
+                          ? 'Open .pptx / .pdf / .md / .key'
+                          : 'Open .pptx / .pdf / .md'
                         : 'Preparing engine…'}
                 </button>
                 <button

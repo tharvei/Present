@@ -326,15 +326,19 @@ function buildMenu() {
 }
 
 function openDialogFilters(): Electron.FileFilter[] {
-  // Keynote (.key) is a macOS open path (Keynote.app). Windows product surface is PPTX/PDF/Link.
+  // Keynote (.key) is a macOS open path (Keynote.app). Markdown is on every platform.
   // LibreOffice may still convert .key via read-file when soffice exists — not advertised here.
   const filters: Electron.FileFilter[] = [
     {
       name: 'Presentations',
-      extensions: process.platform === 'darwin' ? ['pptx', 'pdf', 'key'] : ['pptx', 'pdf'],
+      extensions:
+        process.platform === 'darwin'
+          ? ['pptx', 'pdf', 'md', 'markdown', 'key']
+          : ['pptx', 'pdf', 'md', 'markdown'],
     },
     { name: 'PowerPoint', extensions: ['pptx'] },
     { name: 'PDF', extensions: ['pdf'] },
+    { name: 'Markdown', extensions: ['md', 'markdown'] },
   ]
   if (process.platform === 'darwin') {
     filters.push({ name: 'Keynote', extensions: ['key'] })

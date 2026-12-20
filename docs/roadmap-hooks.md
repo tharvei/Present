@@ -38,6 +38,7 @@
 ## Other formats
 
 - **PDF** pages open as slides (`pdfjs-dist`) — same chrome as PPTX
+- **Markdown (`.md` / `.markdown`)** — `---` decks rendered as sanitized CommonMark/GFM slides; see [`docs/markdown.md`](./markdown.md). HTML guest decks stay later.
 - **Keynote (`.key`)** — convert via Keynote.app AppleScript → PPTX (LibreOffice fallback); see [`docs/keynote.md`](./keynote.md). Native IWA viewer remains a non-goal.
 - Legacy `.ppt` already flows through `@extend-ai/react-pptx` when useful; widen the open dialog only when product-ready
 - File open dialog filters in `electron/main.ts`
