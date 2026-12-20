@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sovereign Industrial AI: LoRA, RAG &amp; MCP for Root Cause Analysis</title>
+<style>
+  :root {
+    --bg-outer: #060913;
+    --bg-stage: #0B1120;
+    --bg-card: #111A2E;
+    --bg-card-alt: #16223A;
+    --bg-inset: #090F1C;
+    --border: #23324D;
+    --border-bright: #364C73;
+    --text-main: #F1F5F9;
+    --text-muted: #94A3B8;
+    --text-dim: #64748B;
+
+    --blue: #38BDF8;
+    --blue-bg: rgba(56, 189, 248, 0.12);
+    --purple: #C084FC;
+    --purple-bg: rgba(192, 132, 252, 0.14);
+    --emerald: #34D399;
+    --emerald-bg: rgba(52, 211, 153, 0.12);
+    --amber: #FBBF24;
+    --amber-bg: rgba(251, 191, 36, 0.13);
+    --red: #F87171;
+    --red-bg: rgba(248, 113, 113, 0.14);
+    --crimson: #EF4444;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-outer);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Responsive 16:9 Stage */
+  #stage-wrapper {
+    width: min(100vw, 177.7778vh);
+    height: min(100vh, 56.25vw);
+    aspect-ratio: 16 / 9;
+    background: radial-gradient(circle at 85% 12%, rgba(56, 189, 248, 0.08), transparent 42%),
+                radial-gradient(circle at 12% 88%, rgba(192, 132, 252, 0.07), transparent 42%),
+                var(--bg-stage);
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    position: relative;
+    overflow: hidden;
+    font-size: clamp(10.5px, 1.05vw, 15px);
+  }
+
+  /* Top Header Bar */
+  header.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65em 1.4em;
+    border-bottom: 1px solid var(--border);
+    background: rgba(11, 17, 32, 0.9);
+    gap: 1em;
+    z-index: 10;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+    white-space: nowrap;
+  }
+
+  .brand-mark {
+    width: 0.75em;
+    height: 1.6em;
+    background: linear-gradient(180deg, var(--crimson), #B91C1C);
+    border-radius: 2px;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+  }
+
+  .brand-title {
+    font-weight: 700;
+    font-size: 0.96em;
+    letter-spacing: 0.02em;
+    color: var(--text-main);
+  }
+
+  .brand-sub {
+    font-size: 0.74em;
+    color: var(--text-muted);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  nav.slide-tabs {
+    display: flex;
+    gap: 0.35em;
+    background: var(--bg-inset);
+    padding: 0.25em;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.78em;
+    font-weight: 600;
+    padding: 0.42em 0.8em;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    white-space: nowrap;
+  }
+
+  .tab-btn .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.45em;
+    height: 1.45em;
+    border-radius: 4px;
+    background: rgba(148, 163, 184, 0.14);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+
+  .tab-btn:hover {
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .tab-btn.active {
+    background: var(--bg-card-alt);
+    color: var(--text-main);
+    border-color: var(--border-bright);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  .tab-btn.active .num {
+    background: var(--blue);
+    color: #061224;
+    font-weight: 700;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .icon-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.76em;
+    font-weight: 600;
+    padding: 0.42em 0.7em;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .icon-btn:hover {
+    color: var(--text-main);
+    border-color: var(--border-bright);
+    background: var(--bg-card-alt);
+  }
+
+  /* Main Slide Viewport */
+  main#slides {
+    position: relative;
+    overflow: hidden;
+    padding: 0.95em 1.4em;
+  }
+
+  section.slide {
+    display: none;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    gap: 0.75em;
+    animation: fadeIn 0.22s ease;
+  }
+
+  section.slide.active {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1em;
+    flex-shrink: 0;
+  }
+
+  .slide-head h1 {
+    font-size: 1.42em;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+  }
+
+  .slide-head .lead {
+    font-size: 0.85em;
+    color: var(--text-muted);
+    margin-top: 0.2em;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.26em 0.65em;
+    border-radius: 999px;
+    font-size: 0.72em;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .badge.blue { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.3); }
+  .badge.purple { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(192, 132, 252, 0.35); }
+  .badge.emerald { background: var(--emerald-bg); color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.32); }
+  .badge.amber { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.32); }
+  .badge.red { background: var(--red-bg); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+
+  /* Card Primitives */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85em 1em;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .card-title {
+    font-size: 0.76em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 0.55em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+  }
+
+  .mono { font-family: var(--font-mono); }
+
+  /* Layouts */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-2-wide-left {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 0.85em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-2-wide-right {
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr;
+    gap: 0.85em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Controls & Segmented Buttons */
+  .seg-group {
+    display: inline-flex;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.2em;
+    gap: 0.2em;
+    flex-wrap: wrap;
+  }
+
+  .seg-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.76em;
+    font-weight: 600;
+    padding: 0.35em 0.65em;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .seg-btn:hover { color: var(--text-main); }
+  .seg-btn.active {
+    background: var(--bg-card-alt);
+    color: var(--text-main);
+    border-color: var(--border-bright);
+  }
+  .seg-btn.active.purple { background: var(--purple-bg); color: var(--purple); border-color: rgba(192, 132, 252, 0.45); }
+  .seg-btn.active.emerald { background: var(--emerald-bg); color: var(--emerald); border-color: rgba(52, 211, 153, 0.45); }
+  .seg-btn.active.blue { background: var(--blue-bg); color: var(--blue); border-color: rgba(56, 189, 248, 0.45); }
+  .seg-btn.active.amber { background: var(--amber-bg); color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+
+  /* Slide 1 Specific */
+  .formula-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55em 0.9em;
+    margin-bottom: 0.65em;
+    gap: 0.8em;
+  }
+
+  .formula-eq {
+    font-family: var(--font-mono);
+    font-size: 1.15em;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .formula-eq .w { color: var(--blue); }
+  .formula-eq .ba { color: var(--purple); }
+  .formula-eq .h { color: var(--emerald); }
+
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.55em;
+    margin-top: 0.6em;
+  }
+
+  .kpi {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.5em 0.65em;
+  }
+
+  .kpi-label {
+    font-size: 0.68em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .kpi-val {
+    font-family: var(--font-mono);
+    font-size: 1.05em;
+    font-weight: 700;
+    margin-top: 0.15em;
+  }
+
+  .cartridge-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45em;
+    margin-bottom: 0.6em;
+  }
+
+  .cartridge-btn {
+    text-align: left;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.52em 0.7em;
+    cursor: pointer;
+    color: var(--text-main);
+    transition: all 0.15s ease;
+  }
+
+  .cartridge-btn:hover { border-color: var(--border-bright); }
+  .cartridge-btn.active {
+    border-color: var(--purple);
+    background: rgba(192, 132, 252, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.25);
+  }
+
+  .cartridge-name {
+    font-weight: 700;
+    font-size: 0.8em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .cartridge-meta {
+    font-size: 0.7em;
+    color: var(--text-muted);
+    margin-top: 0.18em;
+  }
+
+  .terminal-box {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.65em 0.8em;
+    font-family: var(--font-mono);
+    font-size: 0.75em;
+    line-height: 1.48;
+    flex: 1;
+    overflow-y: auto;
+    color: #DCE7F7;
+  }
+
+  /* Slide 2 Specific: Industrial RCA Simulator */
+  .telemetry-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .chart-wrap {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.45em 0.6em;
+    position: relative;
+  }
+
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32em;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .log-item {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 0.38em 0.6em;
+    font-size: 0.74em;
+    line-height: 1.35;
+    transition: all 0.2s ease;
+  }
+
+  .log-item.alarm-hi { border-left-color: var(--amber); }
+  .log-item.alarm-hh { border-left-color: var(--red); }
+  .log-item.op-log { border-left-color: var(--blue); }
+
+  .log-item.highlighted {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: var(--emerald);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+    transform: translateX(2px);
+  }
+
+  .log-ts {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--text-muted);
+    margin-right: 0.45em;
+  }
+
+  .rca-output {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75em 0.9em;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55em;
+    font-size: 0.8em;
+    line-height: 1.45;
+  }
+
+  .ev-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    padding: 0.12em 0.48em;
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: var(--emerald-bg);
+    color: var(--emerald);
+    transition: all 0.15s ease;
+    vertical-align: baseline;
+  }
+
+  .ev-chip:hover, .ev-chip.active {
+    background: var(--emerald);
+    color: #04130D;
+  }
+
+  .ev-chip.lora-tag {
+    border-color: rgba(192, 132, 252, 0.5);
+    background: var(--purple-bg);
+    color: var(--purple);
+    cursor: default;
+  }
+
+  .action-box {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 7px;
+    padding: 0.55em 0.75em;
+  }
+
+  .hitl-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+    background: rgba(251, 191, 36, 0.09);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    border-radius: 7px;
+    padding: 0.48em 0.75em;
+    font-size: 0.76em;
+  }
+
+  .btn-approve {
+    background: var(--emerald);
+    color: #041810;
+    border: none;
+    border-radius: 5px;
+    padding: 0.38em 0.75em;
+    font-weight: 700;
+    font-size: 0.92em;
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.15s ease;
+  }
+
+  .btn-approve:hover { opacity: 0.92; transform: translateY(-1px); }
+  .btn-approve.approved { background: #1E293B; color: var(--emerald); border: 1px solid var(--emerald); }
+
+  /* Slide 3 Specific: IP Classifier */
+  .ip-chip-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.48em;
+    overflow-y: auto;
+  }
+
+  .ip-card {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.58em 0.72em;
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-main);
+    transition: all 0.16s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+  }
+
+  .ip-card:hover { border-color: var(--border-bright); background: #0E1629; }
+  .ip-card.active {
+    border-color: var(--blue);
+    background: var(--bg-card-alt);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+  }
+
+  .ip-card-title { font-weight: 700; font-size: 0.8em; }
+  .ip-card-sub { font-size: 0.71em; color: var(--text-muted); }
+
+  .layer-stack {
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 0.55em;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .layer-box {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 0.65em 0.85em;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25em;
+    opacity: 0.52;
+    transition: all 0.2s ease;
+  }
+
+  .layer-box.lit {
+    opacity: 1;
+    transform: scale(1.01);
+  }
+
+  .layer-box.lit.purple { border-color: var(--purple); background: rgba(192, 132, 252, 0.12); box-shadow: 0 0 22px rgba(192, 132, 252, 0.14); }
+  .layer-box.lit.emerald { border-color: var(--emerald); background: rgba(52, 211, 153, 0.11); box-shadow: 0 0 22px rgba(52, 211, 153, 0.14); }
+  .layer-box.lit.blue { border-color: var(--blue); background: rgba(56, 189, 248, 0.11); box-shadow: 0 0 22px rgba(56, 189, 248, 0.14); }
+
+  .detail-callout {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.68em 0.85em;
+    font-size: 0.78em;
+    line-height: 1.45;
+  }
+
+  /* Slide 4 Specific: DGX Spark Sizer */
+  .model-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42em;
+  }
+
+  .model-opt {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.52em 0.75em;
+    cursor: pointer;
+    color: var(--text-main);
+    text-align: left;
+    transition: all 0.15s ease;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .model-opt:hover { border-color: var(--border-bright); }
+  .model-opt.active {
+    border-color: var(--blue);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .mem-bar-outer {
+    width: 100%;
+    height: 2.1em;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    position: relative;
+  }
+
+  .mem-seg {
+    height: 100%;
+    transition: width 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.68em;
+    font-weight: 700;
+    color: #06101F;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75em;
+    font-size: 0.73em;
+    color: var(--text-muted);
+    margin-top: 0.45em;
+  }
+
+  .legend-dot {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    border-radius: 2px;
+    margin-right: 0.35em;
+    vertical-align: middle;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.4em 0.6em;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 0.77em;
+  }
+
+  input[type="range"] {
+    accent-color: var(--purple);
+    cursor: pointer;
+  }
+
+  /* Slide 5 Specific: Decision Matrix */
+  .pattern-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.8em 0.9em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45em;
+    position: relative;
+  }
+
+  .pattern-card.recommended {
+    border-color: var(--emerald);
+    background: linear-gradient(180deg, rgba(52, 211, 153, 0.09), var(--bg-card) 48%);
+    box-shadow: 0 0 28px rgba(52, 211, 153, 0.1);
+  }
+
+  .sw-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28em;
+    font-size: 0.76em;
+    line-height: 1.38;
+  }
+
+  .sw-list li {
+    padding-left: 1.15em;
+    position: relative;
+    color: #CBD5E1;
+  }
+
+  .sw-list.pro li::before {
+    content: "+";
+    position: absolute;
+    left: 0;
+    color: var(--emerald);
+    font-weight: 800;
+    font-family: var(--font-mono);
+  }
+
+  .sw-list.con li::before {
+    content: "−";
+    position: absolute;
+    left: 0;
+    color: var(--red);
+    font-weight: 800;
+    font-family: var(--font-mono);
+  }
+
+  .roadmap-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75em;
+    flex-shrink: 0;
+  }
+
+  .phase-box {
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.6em 0.8em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .phase-box:hover, .phase-box.active {
+    border-color: var(--blue);
+    background: var(--bg-card-alt);
+  }
+
+  /* Footer Bar */
+  footer.bottombar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.48em 1.4em;
+    border-top: 1px solid var(--border);
+    background: rgba(9, 15, 28, 0.92);
+    font-size: 0.74em;
+    color: var(--text-muted);
+  }
+
+  .nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+
+  .kbd {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    background: var(--bg-card);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--text-main);
+  }
+
+  /* Custom subtle scrollbars for small windows */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="stage-wrapper">
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div>
+        <div class="brand-title">Sovereign Industrial AI &amp; LoRA Explorer</div>
+        <div class="brand-sub">Purdue L3/L3.5 &bull; Root Cause Analysis &bull; NVIDIA DGX Spark</div>
+      </div>
+    </div>
+
+    <nav class="slide-tabs" role="tablist" aria-label="Presentation Modules">
+      <button class="tab-btn active" data-slide="0"><span class="num">1</span>LoRA Mechanics</button>
+      <button class="tab-btn" data-slide="1"><span class="num">2</span>Industrial RCA Sim</button>
+      <button class="tab-btn" data-slide="2"><span class="num">3</span>IP Architecture Split</button>
+      <button class="tab-btn" data-slide="3"><span class="num">4</span>DGX Spark Sizer</button>
+      <button class="tab-btn" data-slide="4"><span class="num">5</span>Decision &amp; Roadmap</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-fullscreen" title="Toggle Fullscreen (F)">&#x26F6; Fullscreen</button>
+    </div>
+  </header>
+
+  <!-- MAIN 16:9 SLIDE CONTENT -->
+  <main id="slides">
+
+    <!-- ==================== SLIDE 1: LORA MECHANICS ==================== -->
+    <section class="slide active" id="slide-0">
+      <div class="slide-head">
+        <div>
+          <h1>How LoRA Attaches Industrial IP to a Frozen Transformer</h1>
+          <div class="lead">Like diffusion adapters for visual style, LLM LoRA adds lightweight low-rank matrices (<span class="mono">B&middot;A</span>) in parallel to locked base weights (<span class="mono">W</span>).</div>
+        </div>
+        <span class="badge purple">Mathematical Adapter Cartridge</span>
+      </div>
+
+      <div class="grid-2-wide-left">
+        <!-- Left: Interactive Math & SVG Visualizer -->
+        <div class="card">
+          <div class="card-title">
+            <span>Interactive Forward-Pass Visualizer</span>
+            <div class="seg-group" id="precision-toggle">
+              <button class="seg-btn active blue" data-prec="qlora">QLoRA (NF4 Base)</button>
+              <button class="seg-btn" data-prec="lora">Standard LoRA (FP16)</button>
+            </div>
+          </div>
+
+          <div class="formula-bar">
+            <div class="formula-eq">
+              <span class="h">h</span> = <span class="w" id="eq-w">W&#x0303;</span>x + <span class="ba">(&alpha;/r) &middot; B&middot;A</span>x
+            </div>
+            <div style="display:flex; align-items:center; gap:0.55em; font-size:0.78em;">
+              <label for="rank-slider" style="color:var(--text-muted); font-weight:600;">LoRA Rank <span class="mono" style="color:var(--purple);" id="rank-label">r = 16</span></label>
+              <input id="rank-slider" type="range" min="0" max="3" step="1" value="2" style="width:7.5em;" />
+            </div>
+          </div>
+
+          <!-- Dynamic SVG Architecture Diagram -->
+          <div style="flex:1; display:flex; align-items:center; justify-content:center; background:var(--bg-inset); border:1px solid var(--border); border-radius:8px; padding:0.4em;">
+            <svg id="lora-svg" viewBox="0 0 640 245" width="100%" height="100%" aria-label="LoRA Transformer Diagram">
+              <defs>
+                <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1 L9,5 L0,9 z" fill="#38BDF8" />
+                </marker>
+                <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1 L9,5 L0,9 z" fill="#C084FC" />
+                </marker>
+                <marker id="arr-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,1 L9,5 L0,9 z" fill="#34D399" />
+                </marker>
+              </defs>
+
+              <!-- Input Token Vector X -->
+              <rect x="16" y="92" width="76" height="60" rx="8" fill="#16223A" stroke="#64748B" stroke-width="1.5"/>
+              <text x="54" y="117" text-anchor="middle" fill="#F1F5F9" font-size="13" font-weight="700">Input x</text>
+              <text x="54" y="135" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace">Alarms + Logs</text>
+
+              <!-- Split lines -->
+              <path d="M92,110 C125,110 130,68 175,68" fill="none" stroke="#38BDF8" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <path id="path-to-lora" d="M92,134 C125,134 130,178 185,178" fill="none" stroke="#C084FC" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+              <!-- Frozen Base Model Matrix W -->
+              <rect id="rect-base" x="180" y="20" width="230" height="96" rx="10" fill="rgba(56,189,248,0.12)" stroke="#38BDF8" stroke-width="2"/>
+              <text x="295" y="47" text-anchor="middle" fill="#38BDF8" font-size="13" font-weight="700" id="svg-base-title">Frozen Base Weights W&#x0303; (NF4)</text>
+              <text x="295" y="68" text-anchor="middle" fill="#CBD5E1" font-size="11">31B Generic Transformer (Gemma 4)</text>
+              <text x="295" y="87" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace">LOCKED &bull; General Language &amp; Reasoning</text>
+              <rect x="242" y="96" width="106" height="15" rx="3" fill="rgba(56,189,248,0.2)"/>
+              <text x="295" y="107" text-anchor="middle" fill="#7DD3FC" font-size="9" font-weight="700">0 GRADIENT UPDATES</text>
+
+              <!-- Trainable LoRA Bottleneck A -> B -->
+              <g id="lora-branch">
+                <!-- Matrix A (down-projection) -->
+                <polygon id="poly-a" points="190,145 270,164 270,192 190,211" fill="rgba(192,132,252,0.22)" stroke="#C084FC" stroke-width="2"/>
+                <text x="225" y="182" text-anchor="middle" fill="#E9D5FF" font-size="12" font-weight="700">A</text>
+
+                <!-- Bottleneck Rank indicator -->
+                <rect id="rect-r" x="276" y="164" width="38" height="28" rx="4" fill="#2E1065" stroke="#C084FC" stroke-width="1.5"/>
+                <text id="svg-r-text" x="295" y="182" text-anchor="middle" fill="#F3E8FF" font-size="11" font-family="monospace" font-weight="700">r=16</text>
+
+                <!-- Matrix B (up-projection) -->
+                <polygon id="poly-b" points="320,164 400,145 400,211 320,192" fill="rgba(192,132,252,0.22)" stroke="#C084FC" stroke-width="2"/>
+                <text x="364" y="182" text-anchor="middle" fill="#E9D5FF" font-size="12" font-weight="700">B</text>
+
+                <text x="295" y="232" text-anchor="middle" fill="#C084FC" font-size="10.5" font-weight="700" id="svg-lora-caption">Trainable Adapter Cartridge (BF16) &bull; Hot-Swappable IP</text>
+              </g>
+
+              <!-- Summing Node -->
+              <path d="M410,68 C452,68 455,108 478,116" fill="none" stroke="#38BDF8" stroke-width="2" marker-end="url(#arr-blue)"/>
+              <path id="path-from-lora" d="M400,178 C452,178 455,138 478,130" fill="none" stroke="#C084FC" stroke-width="2" marker-end="url(#arr-purple)"/>
+
+              <circle cx="496" cy="122" r="18" fill="#111A2E" stroke="#34D399" stroke-width="2"/>
+              <text x="496" y="128" text-anchor="middle" fill="#34D399" font-size="20" font-weight="700">+</text>
+
+              <!-- Output h -->
+              <path d="M514,122 L542,122" fill="none" stroke="#34D399" stroke-width="2.2" marker-end="url(#arr-emerald)"/>
+              <rect x="546" y="88" width="80" height="68" rx="8" fill="rgba(52,211,153,0.12)" stroke="#34D399" stroke-width="2"/>
+              <text x="586" y="116" text-anchor="middle" fill="#34D399" font-size="13" font-weight="700">Output h</text>
+              <text x="586" y="133" text-anchor="middle" fill="#CBD5E1" font-size="9.5" font-family="monospace">Domain-Native</text>
+              <text x="586" y="146" text-anchor="middle" fill="#CBD5E1" font-size="9.5" font-family="monospace">Reasoning</text>
+            </svg>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi">
+              <div class="kpi-label">Base Model Memory</div>
+              <div class="kpi-val" style="color:var(--blue);" id="kpi-base-mem">18.2 GB</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Adapter File Size</div>
+              <div class="kpi-val" style="color:var(--purple);" id="kpi-adapter-size">112 MB</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Trainable Params</div>
+              <div class="kpi-val" style="color:var(--emerald);" id="kpi-pct">0.18%</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Multi-LoRA Swap</div>
+              <div class="kpi-val" style="color:var(--amber);" id="kpi-swap">&lt; 5 ms</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Multi-LoRA Serving Demo -->
+        <div class="card">
+          <div class="card-title">
+            <span>Multi-LoRA Serving: Hot-Swap Industrial Cartridges</span>
+            <span class="badge blue">1 Base Model in VRAM</span>
+          </div>
+
+          <p style="font-size:0.78em; color:var(--text-muted); margin-bottom:0.55em; line-height:1.4;">
+            In production (vLLM / SGLang / NVIDIA NIM), one frozen base model stays resident on the DGX Spark while small LoRA cartridges swap per API call to enforce specialized domain behavior:
+          </p>
+
+          <div class="cartridge-grid" id="cartridge-selector">
+            <button class="cartridge-btn active" data-cart="base">
+              <div class="cartridge-name"><span>Base Model Only</span><span class="mono" style="color:var(--text-dim);">0 MB</span></div>
+              <div class="cartridge-meta">Generic prose, misses ISA-18.2 &amp; plant shorthand</div>
+            </button>
+            <button class="cartridge-btn" data-cart="rca">
+              <div class="cartridge-name"><span>+ Alarm &amp; RCA LoRA</span><span class="mono" style="color:var(--purple);">112 MB</span></div>
+              <div class="cartridge-meta">First-out causal chains &amp; ISA-18.2 triage</div>
+            </button>
+            <button class="cartridge-btn" data-cart="handover">
+              <div class="cartridge-name"><span>+ Shift Handover LoRA</span><span class="mono" style="color:var(--purple);">86 MB</span></div>
+              <div class="cartridge-meta">Decodes terse operator logs into structured logbook</div>
+            </button>
+            <button class="cartridge-btn" data-cart="cmms">
+              <div class="cartridge-name"><span>+ CMMS Work-Order LoRA</span><span class="mono" style="color:var(--purple);">98 MB</span></div>
+              <div class="cartridge-meta">Strict SAP/Maximo JSON + LOTO safety checklist</div>
+            </button>
+          </div>
+
+          <div class="card-title" style="margin-bottom:0.35em;">
+            <span>Simulated Response to Same Plant Trigger (<span class="mono">TI-4051 HH + FV-4052 DEV</span>)</span>
+            <span class="mono" style="font-size:0.9em; color:var(--emerald);" id="cart-latency">Adapter: None</span>
+          </div>
+
+          <div class="terminal-box" id="cartridge-output"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: INDUSTRIAL RCA SIMULATOR ==================== -->
+    <section class="slide" id="slide-1">
+      <div class="slide-head">
+        <div>
+          <h1>Industrial Example: Process Anomaly Root Cause Analysis</h1>
+          <div class="lead">Compare how Base LLM, RAG-only, and <strong>Hybrid (RAG + MCP + Behavioral LoRA)</strong> diagnose a real Compressor/Cooler disturbance.</div>
+        </div>
+        <div class="seg-group" id="rca-mode-group">
+          <button class="seg-btn" data-mode="base">A. Base Model Only</button>
+          <button class="seg-btn" data-mode="rag">B. Sovereign RAG + MCP</button>
+          <button class="seg-btn active emerald" data-mode="hybrid">C. Hybrid: RAG + MCP + LoRA &#9733;</button>
+        </div>
+      </div>
+
+      <div class="grid-2-wide-left">
+        <!-- Left: Live Plant Data (Time Series + Alarms + Operator Logs) -->
+        <div class="card">
+          <div class="card-title">
+            <span>Unit 400 Process Context: Compressor C-201 &amp; Aftercooler E-405</span>
+            <span class="badge red">ANOMALY ACTIVE &bull; 03:42 UTC</span>
+          </div>
+
+          <div class="telemetry-stack">
+            <!-- SVG Time Series -->
+            <div class="chart-wrap">
+              <div style="display:flex; justify-content:space-between; font-size:0.71em; margin-bottom:0.25em;">
+                <span style="font-weight:700; color:var(--text-main);">Time-Series Historian (02:00 &ndash; 03:45)</span>
+                <span>
+                  <span style="color:#F87171;">&#9644; TI-4051 Temp (&deg;C)</span> &nbsp;
+                  <span style="color:#FBBF24;">&#9644; FV-4052 Valve (%)</span> &nbsp;
+                  <span style="color:#38BDF8;">&#9644; VI-201A Vib (mm/s)</span>
+                </span>
+              </div>
+              <svg viewBox="0 0 560 118" width="100%" height="96" id="ts-svg">
+                <!-- Grid lines -->
+                <line x1="36" y1="15" x2="548" y2="15" stroke="#1E293B" stroke-dasharray="3,3"/>
+                <line x1="36" y1="45" x2="548" y2="45" stroke="#1E293B" stroke-dasharray="3,3"/>
+                <line x1="36" y1="75" x2="548" y2="75" stroke="#1E293B" stroke-dasharray="3,3"/>
+                <line x1="36" y1="100" x2="548" y2="100" stroke="#334155"/>
+
+                <!-- Highlight zone for evidence -->
+                <rect id="ts-highlight-pump" x="115" y="10" width="46" height="90" fill="rgba(52,211,153,0)" rx="4"/>
+                <rect id="ts-highlight-valve" x="315" y="10" width="88" height="90" fill="rgba(52,211,153,0)" rx="4"/>
+                <rect id="ts-highlight-trip" x="458" y="10" width="80" height="90" fill="rgba(248,113,113,0.12)" rx="4"/>
+
+                <!-- Y Axis labels -->
+                <text x="30" y="18" text-anchor="end" fill="#64748B" font-size="8.5" font-family="monospace">105</text>
+                <text x="30" y="48" text-anchor="end" fill="#64748B" font-size="8.5" font-family="monospace">85</text>
+                <text x="30" y="78" text-anchor="end" fill="#64748B" font-size="8.5" font-family="monospace">60</text>
+
+                <!-- X Axis timestamps -->
+                <text x="45" y="113" fill="#64748B" font-size="8.5" font-family="monospace">02:00</text>
+                <text x="135" y="113" fill="#38BDF8" font-size="8.5" font-family="monospace">02:15 (Pump A)</text>
+                <text x="328" y="113" fill="#FBBF24" font-size="8.5" font-family="monospace">03:18 (FV Stuck)</text>
+                <text x="482" y="113" fill="#F87171" font-size="8.5" font-family="monospace">03:42 (HH)</text>
+
+                <!-- FV-4052 Command (dashed) vs Actual (solid amber) -->
+                <polyline points="40,56 140,56 260,54 330,36 420,18 540,16" fill="none" stroke="#FBBF24" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.65"/>
+                <polyline points="40,56 140,57 260,55 330,48 360,47 420,48 480,47 540,48" fill="none" stroke="#FBBF24" stroke-width="2.2"/>
+
+                <!-- TI-4051 Discharge Temp (red) -->
+                <polyline points="40,60 140,61 230,58 310,54 360,48 420,38 480,25 540,14" fill="none" stroke="#F87171" stroke-width="2.4"/>
+
+                <!-- VI-201A Bearing Vib (blue) -->
+                <polyline points="40,86 140,85 260,84 360,82 430,74 490,58 540,42" fill="none" stroke="#38BDF8" stroke-width="2"/>
+
+                <!-- Annotations -->
+                <circle cx="330" cy="48" r="3.5" fill="#FBBF24"/>
+                <circle cx="510" cy="19" r="4" fill="#F87171"/>
+                <text x="392" y="34" fill="#FBBF24" font-size="8.5" font-family="monospace">Cmd 100% vs Pos 71%</text>
+              </svg>
+            </div>
+
+            <!-- Alarm Flood & Operator Logs -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55em; flex:1; min-height:0;">
+              <div style="display:flex; flex-direction:column; min-height:0;">
+                <div class="card-title" style="margin-bottom:0.3em;"><span>Alarm Flood (ISA-18.2)</span><span class="mono">4 Active</span></div>
+                <div class="log-list">
+                  <div class="log-item alarm-hi" data-ev="ev-valve">
+                    <span class="log-ts">03:18:04</span><strong style="color:var(--amber);">DEV-FV-4052</strong><br/>
+                    Valve pos 71% vs SP 98% (27% dev)
+                  </div>
+                  <div class="log-item alarm-hi" data-ev="ev-dp">
+                    <span class="log-ts">03:24:19</span><strong style="color:var(--amber);">HI-PDI-4050</strong><br/>
+                    CW Strainer &Delta;P 1.42 bar (suppressed 15m)
+                  </div>
+                  <div class="log-item alarm-hh" data-ev="ev-temp">
+                    <span class="log-ts">03:41:11</span><strong style="color:var(--red);">HH-TI-4051</strong><br/>
+                    Aftercooler outlet 104.2&deg;C (Limit 98&deg;C)
+                  </div>
+                  <div class="log-item alarm-hh" data-ev="ev-vib">
+                    <span class="log-ts">03:42:02</span><strong style="color:var(--red);">HI-VI-201A</strong><br/>
+                    C-201 DE Bearing vib 5.8 mm/s (rising)
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-direction:column; min-height:0;">
+                <div class="card-title" style="margin-bottom:0.3em;"><span>Operator Logs &amp; CMMS (RAG/MCP)</span><span class="mono">Shift N</span></div>
+                <div class="log-list">
+                  <div class="log-item op-log" data-ev="ev-pump">
+                    <span class="log-ts">02:15</span><strong style="color:var(--blue);">Shift Log (J.K.)</strong><br/>
+                    "Swapped CW-P-401B &rarr; A per sched. Brief pressure surge on header; shelved strainer dP chattering."
+                  </div>
+                  <div class="log-item op-log" data-ev="ev-pm">
+                    <span class="log-ts">Prev Wk</span><strong style="color:var(--blue);">CMMS WO-88412</strong><br/>
+                    "FV-4052 I/P positioner sticky &gt;70% stroke during PM-44. Scheduled for next turnaround."
+                  </div>
+                  <div class="log-item op-log" data-ev="ev-sop">
+                    <span class="log-ts">SOP-114</span><strong style="color:var(--emerald);">Local RAG Doc</strong><br/>
+                    "If TI-4051 &gt;100&deg;C &amp; FV-4052 bound: open manual bypass HV-4052B 25%, shed C-201 load 15%."
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: AI Diagnosis Output Panel -->
+        <div class="card">
+          <div class="card-title">
+            <span id="rca-panel-title">Hybrid Diagnosis: RAG Grounding + Industrial RCA LoRA</span>
+            <span class="badge emerald" id="rca-badge">VERIFIABLE &amp; ACTIONABLE</span>
+          </div>
+
+          <div class="rca-output" id="rca-output"></div>
+
+          <div style="margin-top:0.5em; font-size:0.72em; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
+            <span>Tip: Click any green <span class="mono" style="color:var(--emerald);">[Evidence]</span> tag above to trace it on the telemetry &amp; logs.</span>
+            <span class="mono" id="rca-score" style="color:var(--emerald); font-weight:700;">Hallucination Risk: Very Low</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: IP ARCHITECTURE SPLIT ==================== -->
+    <section class="slide" id="slide-2">
+      <div class="slide-head">
+        <div>
+          <h1>Architectural Discipline: What Belongs in LoRA vs. RAG vs. MCP?</h1>
+          <div class="lead">The #1 mistake in enterprise AI is baking changing facts into model weights. Click any industrial IP asset to inspect its proper layer.</div>
+        </div>
+        <span class="badge emerald">Separation of Concerns</span>
+      </div>
+
+      <div class="grid-2-wide-left">
+        <!-- Left: Clickable Industrial IP Assets -->
+        <div class="card">
+          <div class="card-title">
+            <span>Select an Industrial IP Asset to Route</span>
+            <span class="mono" style="color:var(--text-dim);">8 Real-World Examples</span>
+          </div>
+
+          <div class="ip-chip-grid" id="ip-grid"></div>
+
+          <div class="detail-callout" id="ip-explanation" style="margin-top:0.65em;"></div>
+        </div>
+
+        <!-- Right: The 3-Layer Sovereign Stack -->
+        <div class="card">
+          <div class="card-title">
+            <span>Target Layer in Sovereign Architecture</span>
+            <span class="mono">Click cards on left</span>
+          </div>
+
+          <div class="layer-stack">
+            <div class="layer-box purple" id="layer-lora">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:var(--purple); font-size:0.95em;">1. Behavioral LoRA Adapter (Weights)</strong>
+                <span class="badge purple">HOW TO THINK &amp; FORMAT</span>
+              </div>
+              <div style="font-size:0.76em; color:#CBD5E1; line-height:1.4;">
+                Encapsulates slow-changing domain "muscle memory": ISA-18.2 alarm cascade patterns, operator shorthand decoding, root-cause reasoning habits, and strict JSON/work-order schemas.
+              </div>
+            </div>
+
+            <div class="layer-box emerald" id="layer-rag">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:var(--emerald); font-size:0.95em;">2. Sovereign RAG &amp; Semantic Ontology (External Store)</strong>
+                <span class="badge emerald">WHAT IS TRUE TODAY</span>
+              </div>
+              <div style="font-size:0.76em; color:#CBD5E1; line-height:1.4;">
+                Holds dynamic, auditable proprietary facts: P&amp;IDs, SOPs, recent shift logs, CMMS maintenance history, and asset hierarchies. Instant updates, exact citations, and strict RBAC enforcement.
+              </div>
+            </div>
+
+            <div class="layer-box blue" id="layer-mcp">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:var(--blue); font-size:0.95em;">3. Deterministic Execution &amp; MCP Tools (OT/IT Backbone)</strong>
+                <span class="badge blue">EXACT MATH &amp; SAFE ACTIONS</span>
+              </div>
+              <div style="font-size:0.76em; color:#CBD5E1; line-height:1.4;">
+                Executes deterministic queries and physics/control checks: OPC UA / Historian time-series reads, SIL safety bounds, APC/MPC calculators, and human-approved CMMS work-order writes.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: DGX SPARK SIZER ==================== -->
+    <section class="slide" id="slide-3">
+      <div class="slide-head">
+        <div>
+          <h1>Sovereign Hardware Fit: NVIDIA DGX Spark (128 GB Unified Memory)</h1>
+          <div class="lead">Configure Gemma 4, Qwen 4, or Nemotron 3.5 alongside local RAG, Multi-LoRA cartridges, and MCP services on a single air-gapped box.</div>
+        </div>
+        <span class="badge blue">GB10 Grace Blackwell &bull; ~273 GB/s BW</span>
+      </div>
+
+      <div class="grid-2-wide-right">
+        <!-- Left: Model & Workload Configurator -->
+        <div class="card" style="gap:0.55em;">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>1. Select Open-Weight Base Model</span>
+            <span class="mono">NVFP4 / NF4</span>
+          </div>
+
+          <div class="model-list" id="spark-models"></div>
+
+          <div class="card-title" style="margin:0.25em 0 0 0;">
+            <span>2. Sovereign Stack Options</span>
+          </div>
+
+          <div class="toggle-row">
+            <span>Multi-LoRA Cartridges Loaded (<strong class="mono" style="color:var(--purple);" id="lbl-lora-cnt">3</strong>)</span>
+            <input type="range" id="rng-lora-cnt" min="0" max="8" value="3" style="width:7em;" />
+          </div>
+
+          <div class="toggle-row">
+            <span>Active Context Window (KV Cache)</span>
+            <div class="seg-group" id="ctx-group">
+              <button class="seg-btn" data-ctx="32">32K</button>
+              <button class="seg-btn active blue" data-ctx="128">128K</button>
+              <button class="seg-btn" data-ctx="256">256K</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <span>On-Box QLoRA Fine-Tuning Headroom</span>
+            <label style="display:flex; align-items:center; gap:0.4em; cursor:pointer;">
+              <input type="checkbox" id="chk-train" />
+              <span class="mono" style="color:var(--amber);">Reserve +18 GB</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Right: Live 128GB Memory Budget & Trade-offs -->
+        <div class="card" style="gap:0.65em;">
+          <div class="card-title" style="margin-bottom:0;">
+            <span>128 GB Unified Memory Allocation &amp; Speed Profile</span>
+            <span class="badge emerald" id="spark-fit-badge">COMFORTABLE FIT</span>
+          </div>
+
+          <!-- Memory Stacked Bar -->
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:0.78em; margin-bottom:0.35em;">
+              <span>Total Allocated: <strong class="mono" id="mem-total-txt">0 GB</strong> / 128 GB</span>
+              <span>Free Headroom: <strong class="mono" style="color:var(--emerald);" id="mem-free-txt">0 GB</strong></span>
+            </div>
+            <div class="mem-bar-outer" id="mem-bar"></div>
+            <div class="legend-row">
+              <span><i class="legend-dot" style="background:#38BDF8;"></i>Base Weights</span>
+              <span><i class="legend-dot" style="background:#818CF8;"></i>KV Cache</span>
+              <span><i class="legend-dot" style="background:#C084FC;"></i>LoRA Cartridges</span>
+              <span><i class="legend-dot" style="background:#34D399;"></i>RAG + Qdrant + MCP</span>
+              <span><i class="legend-dot" style="background:#FBBF24;"></i>OS / QLoRA Train</span>
+            </div>
+          </div>
+
+          <!-- Performance KPIs -->
+          <div class="kpi-strip" style="margin-top:0;">
+            <div class="kpi">
+              <div class="kpi-label">Active Params</div>
+              <div class="kpi-val" style="color:var(--blue);" id="sp-active">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Est. Decode Speed</div>
+              <div class="kpi-val" style="color:var(--emerald);" id="sp-speed">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">LoRA Tuning Ease</div>
+              <div class="kpi-val" style="color:var(--purple);" id="sp-tune">-</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">Max Context</div>
+              <div class="kpi-val" style="color:var(--amber);" id="sp-maxctx">-</div>
+            </div>
+          </div>
+
+          <!-- Model Strengths / Weaknesses -->
+          <div class="detail-callout" id="spark-analysis" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: DECISION MATRIX & ROADMAP ==================== -->
+    <section class="slide" id="slide-4">
+      <div class="slide-head">
+        <div>
+          <h1>Top 3 Patterns: Strengths, Weaknesses &amp; Recommended Path</h1>
+          <div class="lead">Start grounded and deterministic (Option 1), then graduate to Hybrid (Option 3) where behavioral LoRA delivers measurable RCA gains.</div>
+        </div>
+        <span class="badge emerald">#1 Choice: RAG+MCP &rarr; Hybrid</span>
+      </div>
+
+      <!-- Top 3 Pattern Comparison -->
+      <div class="grid-3">
+        <div class="pattern-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.96em;">1. Sovereign RAG + MCP</strong>
+            <span class="badge blue">START HERE</span>
+          </div>
+          <p style="font-size:0.75em; color:var(--text-muted); line-height:1.35;">
+            Frozen base model connected to local Historian/CMMS via MCP tools and local SOP/log search.
+          </p>
+          <div style="font-size:0.71em; font-weight:700; color:var(--emerald); text-transform:uppercase;">Strengths</div>
+          <ul class="sw-list pro">
+            <li>Zero retraining when SOPs, P&amp;IDs, or limits change.</li>
+            <li>Enforces per-user RBAC &amp; auditable source citations.</li>
+            <li>Fastest time-to-value on DGX Spark (days, not months).</li>
+          </ul>
+          <div style="font-size:0.71em; font-weight:700; color:var(--red); text-transform:uppercase; margin-top:0.2em;">Weaknesses</div>
+          <ul class="sw-list con">
+            <li>Long system prompts consume context &amp; add latency.</li>
+            <li>Generic models can misread terse plant shorthand or alarm floods.</li>
+          </ul>
+        </div>
+
+        <div class="pattern-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.96em;">2. Pure LoRA Fine-Tuning</strong>
+            <span class="badge amber">AVOID ALONE</span>
+          </div>
+          <p style="font-size:0.75em; color:var(--text-muted); line-height:1.35;">
+            Attempting to train proprietary manuals, specs, and workflows directly into adapter weights.
+          </p>
+          <div style="font-size:0.71em; font-weight:700; color:var(--emerald); text-transform:uppercase;">Strengths</div>
+          <ul class="sw-list pro">
+            <li>Compact 50&ndash;300 MB IP cartridge; low prompt overhead.</li>
+            <li>Strong adherence to internal jargon &amp; output schemas.</li>
+          </ul>
+          <div style="font-size:0.71em; font-weight:700; color:var(--red); text-transform:uppercase; margin-top:0.2em;">Weaknesses</div>
+          <ul class="sw-list con">
+            <li>Lossy compression: silently hallucinates outdated trip limits.</li>
+            <li>Cannot enforce document-level RBAC inside weights.</li>
+            <li>Must retrain whenever the base LLM family upgrades.</li>
+          </ul>
+        </div>
+
+        <div class="pattern-card recommended">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.96em; color:var(--emerald);">3. Hybrid (RAG + MCP + LoRA)</strong>
+            <span class="badge emerald">#1 TARGET STATE</span>
+          </div>
+          <p style="font-size:0.75em; color:var(--text-muted); line-height:1.35;">
+            External live facts &amp; deterministic OT tools paired with narrow behavioral LoRA cartridges.
+          </p>
+          <div style="font-size:0.71em; font-weight:700; color:var(--emerald); text-transform:uppercase;">Strengths</div>
+          <ul class="sw-list pro">
+            <li>Facts stay live &amp; auditable; LoRA masters RCA &amp; ISA-18.2 logic.</li>
+            <li>Enables smaller, faster MoE models on Spark to match giant models.</li>
+            <li>Hot-swappable adapters per workflow (RCA, Handover, CMMS).</li>
+          </ul>
+          <div style="font-size:0.71em; font-weight:700; color:var(--red); text-transform:uppercase; margin-top:0.2em;">Weaknesses</div>
+          <ul class="sw-list con">
+            <li>Requires disciplined golden-dataset curation &amp; eval harness.</li>
+            <li>Higher engineering lifecycle cost than RAG-only.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Interactive 3-Phase Playbook -->
+      <div class="card" style="padding:0.65em 0.85em; flex-shrink:0;">
+        <div class="card-title" style="margin-bottom:0.45em;">
+          <span>Practical Sovereign Rollout Playbook (Click Phase to Inspect Exit Gate)</span>
+          <span class="mono" style="color:var(--blue);" id="phase-gate">Gate: Grounded Accuracy &ge; 85%</span>
+        </div>
+        <div class="roadmap-strip" id="roadmap-strip">
+          <div class="phase-box active" data-phase="0">
+            <div style="font-weight:700; font-size:0.8em; color:var(--blue);">Phase 1: Grounded Baseline</div>
+            <div style="font-size:0.72em; color:var(--text-muted); margin-top:0.18em;">Deploy Nemotron 3.5 Lightning or Gemma 4 31B on Spark + Read-only OPC UA/Historian MCP + Local SOP RAG.</div>
+          </div>
+          <div class="phase-box" data-phase="1">
+            <div style="font-weight:700; font-size:0.8em; color:var(--purple);">Phase 2: Harvest Golden Traces</div>
+            <div style="font-size:0.72em; color:var(--text-muted); margin-top:0.18em;">Log real operator RCA reviews &amp; corrections (500&ndash;2,000 curated examples of alarms &rarr; root cause &rarr; verified action).</div>
+          </div>
+          <div class="phase-box" data-phase="2">
+            <div style="font-weight:700; font-size:0.8em; color:var(--emerald);">Phase 3: Behavioral LoRA Loop</div>
+            <div style="font-size:0.72em; color:var(--text-muted); margin-top:0.18em;">Train QLoRA cartridges (r=16) on Spark, validate on holdout incidents, hot-swap via vLLM with HITL approval gates.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER CONTROLS -->
+  <footer class="bottombar">
+    <div>
+      Offline Standalone 16:9 Interactive Brief &bull; Use <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> or keys <span class="kbd">1</span>&ndash;<span class="kbd">5</span> to navigate, <span class="kbd">F</span> for fullscreen
+    </div>
+    <div class="nav-controls">
+      <button class="icon-btn" id="btn-prev">&larr; Prev</button>
+      <span class="mono" id="slide-counter" style="min-width:4.5em; text-align:center; color:var(--text-main);">1 / 5</span>
+      <button class="icon-btn" id="btn-next">Next &rarr;</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function() {
+  /* ==================== NAVIGATION ==================== */
+  const slides = Array.from(document.querySelectorAll('section.slide'));
+  const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+  const counter = document.getElementById('slide-counter');
+  let currentSlide = 0;
+
+  function goToSlide(idx) {
+    currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+    tabs.forEach((t, i) => t.classList.toggle('active', i === currentSlide));
+    counter.textContent = (currentSlide + 1) + ' / ' + slides.length;
+  }
+
+  tabs.forEach(btn => btn.addEventListener('click', () => goToSlide(Number(btn.dataset.slide))));
+  document.getElementById('btn-prev').addEventListener('click', () => goToSlide(currentSlide - 1));
+  document.getElementById('btn-next').addEventListener('click', () => goToSlide(currentSlide + 1));
+
+  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === 'ArrowRight') goToSlide(currentSlide + 1);
+    else if (e.key === 'ArrowLeft') goToSlide(currentSlide - 1);
+    else if (e.key >= '1' && e.key <= '5') goToSlide(Number(e.key) - 1);
+    else if (e.key.toLowerCase() === 'f') document.getElementById('btn-fullscreen').click();
+  });
+
+  /* ==================== SLIDE 1: LORA VISUALIZER ==================== */
+  const ranks = [0, 8, 16, 64];
+  let currentPrec = 'qlora';
+  let currentRankIdx = 2; // r=16
+
+  const rankSlider = document.getElementById('rank-slider');
+  const rankLabel = document.getElementById('rank-label');
+  const eqW = document.getElementById('eq-w');
+  const svgBaseTitle = document.getElementById('svg-base-title');
+  const svgRText = document.getElementById('svg-r-text');
+  const polyA = document.getElementById('poly-a');
+  const polyB = document.getElementById('poly-b');
+  const rectR = document.getElementById('rect-r');
+  const loraBranch = document.getElementById('lora-branch');
+  const pathToLora = document.getElementById('path-to-lora');
+  const pathFromLora = document.getElementById('path-from-lora');
+
+  function updateLoraViz() {
+    const r = ranks[currentRankIdx];
+    rankLabel.textContent = r === 0 ? 'r = 0 (OFF)' : 'r = ' + r;
+
+    // Precision effects
+    const baseMem = currentPrec === 'qlora' ? '18.2 GB' : '62.0 GB';
+    eqW.innerHTML = currentPrec === 'qlora' ? 'W&#x0303;' : 'W';
+    svgBaseTitle.textContent = currentPrec === 'qlora'
+      ? 'Frozen Base Weights W\u0303 (NF4 4-bit)'
+      : 'Frozen Base Weights W (FP16 16-bit)';
+    document.getElementById('kpi-base-mem').textContent = baseMem;
+
+    // Adapter sizing (approx for 31B dense Transformer, all linear projections)
+    const sizeMap = { 0: '0 MB', 8: '56 MB', 16: '112 MB', 64: '448 MB' };
+    const pctMap = { 0: '0.00%', 8: '0.09%', 16: '0.18%', 64: '0.72%' };
+    const swapMap = { 0: '0 ms', 8: '< 3 ms', 16: '< 5 ms', 64: '~12 ms' };
+
+    document.getElementById('kpi-adapter-size').textContent = sizeMap[r];
+    document.getElementById('kpi-pct').textContent = pctMap[r];
+    document.getElementById('kpi-swap').textContent = swapMap[r];
+
+    if (r === 0) {
+      loraBranch.style.opacity = '0.2';
+      pathToLora.style.opacity = '0.2';
+      pathFromLora.style.opacity = '0.2';
+      svgRText.textContent = 'OFF';
+    } else {
+      loraBranch.style.opacity = '1';
+      pathToLora.style.opacity = '1';
+      pathFromLora.style.opacity = '1';
+      svgRText.textContent = 'r=' + r;
+
+      // Adjust visual thickness of bottleneck
+      const halfH = r === 8 ? 9 : (r === 16 ? 15 : 26);
+      const yTop = 178 - halfH;
+      const yBot = 178 + halfH;
+      polyA.setAttribute('points', `190,145 270,${yTop} 270,${yBot} 190,211`);
+      polyB.setAttribute('points', `320,${yTop} 400,145 400,211 320,${yBot}`);
+      rectR.setAttribute('y', yTop);
+      rectR.setAttribute('height', halfH * 2);
+    }
+  }
+
+  rankSlider.addEventListener('input', (e) => {
+    currentRankIdx = Number(e.target.value);
+    updateLoraViz();
+  });
+
+  document.querySelectorAll('#precision-toggle .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#precision-toggle .seg-btn').forEach(b => b.classList.remove('active', 'blue'));
+      btn.classList.add('active', 'blue');
+      currentPrec = btn.dataset.prec;
+      updateLoraViz();
+    });
+  });
+
+  // Multi-LoRA Cartridge Output Simulator
+  const cartridgeData = {
+    base: {
+      meta: 'Adapter: None (Base Gemma 4 31B)',
+      html: `<span style="color:#94A3B8;">// Unstructured generic output</span><br/>
+"It appears that temperature sensor TI-4051 is reading high and valve FV-4052 has a deviation. High temperature in an industrial process can be caused by insufficient cooling, a faulty sensor, or high ambient load. You should check the cooling system, verify the sensor calibration, and inspect the valve actuator for potential mechanical problems."`
+    },
+    rca: {
+      meta: 'Adapter: industrial-rca-v2.lora (112 MB | +3.8 ms)',
+      html: `<span style="color:#C084FC;">[FIRST-OUT CASCADE ANALYSIS &bull; ISA-18.2]</span><br/>
+<strong>1. Initiating Event:</strong> <span style="color:#FBBF24;">DEV-FV-4052</span> (03:18) precedes thermal excursion by 23 min.<br/>
+<strong>2. Consequential Alarms (Suppress):</strong> HH-TI-4051 &rarr; HI-VI-201A (thermal rotor growth).<br/>
+<strong>3. Hypothesis Rank:</strong><br/>
+ &bull; <span style="color:#34D399;">[88%]</span> Cooling flow starvation: sticky FV-4052 actuator (&gt;70%) compounded by CW strainer fouling.<br/>
+ &bull; <span style="color:#94A3B8;">[12%]</span> TI-4051 transmitter drift (unlikely: correlated with VI-201A rise).`
+    },
+    handover: {
+      meta: 'Adapter: shift-handover-v1.lora (86 MB | +3.1 ms)',
+      html: `<span style="color:#C084FC;">[NORMALIZED SHIFT LOG ENTRY &bull; UNIT 400]</span><br/>
+<strong>Asset:</strong> E-405 Aftercooler / FV-4052 CW Return Valve<br/>
+<strong>Status:</strong> <span style="color:#F87171;">DEGRADED &mdash; ACTIVE MITIGATION REQUIRED</span><br/>
+<strong>Standing Overrides:</strong> HI-PDI-4050 shelved 15m by N-Shift after CW-P-401B&rarr;A swap (02:15).<br/>
+<strong>Incoming Operator Priority #1:</strong> Do NOT re-shelve PDI-4050; verify HV-4052B bypass position.`
+    },
+    cmms: {
+      meta: 'Adapter: cmms-workorder-v3.lora (98 MB | +3.4 ms)',
+      html: `<span style="color:#C084FC;">{</span><br/>
+&nbsp;&nbsp;"wo_type": "<span style="color:#34D399;">PM-URGENT-CORRECTIVE</span>",<br/>
+&nbsp;&nbsp;"func_loc": "<span style="color:#38BDF8;">U400-E405-FV4052</span>",<br/>
+&nbsp;&nbsp;"failure_mode": "ACTUATOR_STICTION_GT_70PCT",<br/>
+&nbsp;&nbsp;"linked_history": "WO-88412",<br/>
+&nbsp;&nbsp;"loto_required": <span style="color:#FBBF24;">true</span>,<br/>
+&nbsp;&nbsp;"approval_state": "<span style="color:#FBBF24;">PENDING_SHIFT_SUPERVISOR</span>"<br/>
+<span style="color:#C084FC;">}</span>`
+    }
+  };
+
+  function selectCartridge(key) {
+    document.querySelectorAll('.cartridge-btn').forEach(b => b.classList.toggle('active', b.dataset.cart === key));
+    document.getElementById('cart-latency').textContent = cartridgeData[key].meta;
+    document.getElementById('cartridge-output').innerHTML = cartridgeData[key].html;
+  }
+
+  document.querySelectorAll('.cartridge-btn').forEach(b => {
+    b.addEventListener('click', () => selectCartridge(b.dataset.cart));
+  });
+
+  updateLoraViz();
+  selectCartridge('rca');
+
+  /* ==================== SLIDE 2: INDUSTRIAL RCA SIMULATOR ==================== */
+  const rcaModes = {
+    base: {
+      title: 'Mode A: Generic Base Model Only (No Local RAG, No LoRA)',
+      badge: 'UNGROUNDED / GENERIC',
+      badgeClass: 'badge red',
+      score: 'Hallucination Risk: High',
+      scoreColor: 'var(--red)',
+      html: `
+        <div style="color:var(--red); font-weight:700; font-size:0.92em;">Failure Mode: Treats Symptoms Equally &amp; Lacks Plant Context</div>
+        <p>"Compressor C-201 shows high bearing vibration (5.8 mm/s) and high temperature (104.2&deg;C). High vibration is a serious mechanical issue that typically indicates bearing wear, shaft misalignment, or rotor imbalance. <strong>Recommendation:</strong> Immediately initiate an emergency trip of Compressor C-201 and inspect the bearings and cooling water valve."</p>
+        <div class="action-box" style="border-color:rgba(248,113,113,0.4); background:rgba(248,113,113,0.08);">
+          <strong style="color:var(--red);">Why this fails in OT operations:</strong><br/>
+          &bull; Misses that <strong>HI-VI-201A</strong> is a downstream thermal consequence, not primary bearing failure.<br/>
+          &bull; Completely blind to last week's sticky actuator work order (WO-88412) and the 02:15 pump swap.<br/>
+          &bull; Recommends an unnecessary hard trip instead of the plant's approved SOP-114 bypass stabilization.
+        </div>
+      `
+    },
+    rag: {
+      title: 'Mode B: Sovereign RAG + MCP Only (Grounded, Generic Reasoning)',
+      badge: 'GROUNDED / VERBOSE',
+      badgeClass: 'badge amber',
+      score: 'Hallucination Risk: Low (Style Drift)',
+      scoreColor: 'var(--amber)',
+      html: `
+        <div style="color:var(--amber); font-weight:700; font-size:0.92em;">Better Facts, Weak Alarm-Flood Prioritization</div>
+        <p>Retrieved <span class="ev-chip" data-target="ev-pm">WO-88412</span> and <span class="ev-chip" data-target="ev-sop">SOP-114</span>. There are four alarms active: FV-4052 deviation, PDI-4050 strainer pressure, TI-4051 temperature, and VI-201A vibration. Also, operator J.K. wrote a note at 02:15 about swapping pumps and shelving an alarm.</p>
+        <p>Possible causes include valve stiction, dirty strainer, or bearing damage. Per SOP-114, you could open bypass HV-4052B to 25% and reduce load by 15%, or inspect the pump swap.</p>
+        <div class="action-box" style="border-color:rgba(251,191,36,0.4); background:rgba(251,191,36,0.08);">
+          <strong style="color:var(--amber);">Remaining Gap (Why LoRA helps):</strong><br/>
+          &bull; Retrieves right documents, but hedges across all 4 alarms instead of isolating the <strong>first-out root cause</strong>.<br/>
+          &bull; Requires massive few-shot prompts to enforce ISA-18.2 cascade structure and CMMS schema.<br/>
+          &bull; Struggles to connect terse operator slang ("shelved dP chattering") to the fouling timeline.
+        </div>
+      `
+    },
+    hybrid: {
+      title: 'Mode C: Hybrid Stack (Sovereign RAG + MCP + RCA LoRA)',
+      badge: 'VERIFIABLE & ACTIONABLE',
+      badgeClass: 'badge emerald',
+      score: 'Hallucination Risk: Very Low',
+      scoreColor: 'var(--emerald)',
+      html: `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4em;">
+          <strong style="color:var(--emerald); font-size:0.95em;">Primary Root Cause (91% Confidence)</strong>
+          <span class="ev-chip lora-tag">LoRA: ISA-18.2 Causal Schema</span>
+        </div>
+        <p><strong>Compound Cooling Starvation on E-405:</strong> The <span class="ev-chip" data-target="ev-pump">02:15 CW-Pump A swap</span> dislodged scale into the strainer (<span class="ev-chip" data-target="ev-dp">HI-PDI-4050</span>, shelved). As cooling efficiency dropped, control loop commanded FV-4052 to 98%, hitting the known mechanical bind at 71% (<span class="ev-chip" data-target="ev-valve">DEV-FV-4052</span> &bull; <span class="ev-chip" data-target="ev-pm">WO-88412</span>). Rising discharge temp (<span class="ev-chip" data-target="ev-temp">HH-TI-4051</span>) induced secondary bearing vibration (<span class="ev-chip" data-target="ev-vib">HI-VI-201A</span>).</p>
+
+        <div class="action-box">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.25em;">
+            <strong style="color:var(--blue);">Corrective Actions (Grounded in <span class="ev-chip" data-target="ev-sop">SOP-114</span>)</strong>
+            <span class="mono" style="font-size:0.85em; color:var(--text-muted);">No Hard Trip Needed Yet</span>
+          </div>
+          <div>1. <strong>Stabilize (Immediate):</strong> Open manual bypass <code>HV-4052B</code> to 25% &amp; shed C-201 load 15% until TI-4051 &lt; 90&deg;C.</div>
+          <div>2. <strong>Clear Root Cause:</strong> Un-shelve <code>PDI-4050</code>; switch &amp; backflush standby CW strainer basket.</div>
+          <div>3. <strong>Escalate Maintenance:</strong> Upgrade <code>WO-88412</code> (FV-4052 I/P positioner) from Turnaround to Priority-1.</div>
+        </div>
+
+        <div class="hitl-bar">
+          <div>
+            <strong style="color:var(--amber);">Bounded Execution Gate (HITL):</strong> Draft CMMS Work Order &amp; Operator Log prepared via MCP.
+          </div>
+          <button class="btn-approve" id="btn-hitl">Approve &amp; Log via MCP</button>
+        </div>
+      `
+    }
+  };
+
+  function clearHighlights() {
+    document.querySelectorAll('.log-item').forEach(el => el.classList.remove('highlighted'));
+    document.querySelectorAll('.ev-chip').forEach(el => el.classList.remove('active'));
+    document.getElementById('ts-highlight-pump').setAttribute('fill', 'rgba(52,211,153,0)');
+    document.getElementById('ts-highlight-valve').setAttribute('fill', 'rgba(52,211,153,0)');
+  }
+
+  function highlightEvidence(evId, clickedChip) {
+    clearHighlights();
+    if (clickedChip) clickedChip.classList.add('active');
+    const targetLog = document.querySelector(`.log-item[data-ev="${evId}"]`);
+    if (targetLog) {
+      targetLog.classList.add('highlighted');
+      targetLog.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (evId === 'ev-pump') {
+      document.getElementById('ts-highlight-pump').setAttribute('fill', 'rgba(52,211,153,0.22)');
+    } else if (evId === 'ev-valve' || evId === 'ev-pm') {
+      document.getElementById('ts-highlight-valve').setAttribute('fill', 'rgba(52,211,153,0.22)');
+    }
+  }
+
+  function setRcaMode(mode) {
+    clearHighlights();
+    const d = rcaModes[mode];
+    document.querySelectorAll('#rca-mode-group .seg-btn').forEach(b => {
+      b.classList.remove('active', 'emerald', 'amber', 'blue');
+      if (b.dataset.mode === mode) {
+        b.classList.add('active', mode === 'hybrid' ? 'emerald' : (mode === 'rag' ? 'amber' : 'blue'));
+      }
+    });
+    document.getElementById('rca-panel-title').textContent = d.title;
+    const badge = document.getElementById('rca-badge');
+    badge.textContent = d.badge;
+    badge.className = d.badgeClass;
+    const score = document.getElementById('rca-score');
+    score.textContent = d.score;
+    score.style.color = d.scoreColor;
+
+    const out = document.getElementById('rca-output');
+    out.innerHTML = d.html;
+
+    out.querySelectorAll('.ev-chip[data-target]').forEach(chip => {
+      chip.addEventListener('click', () => highlightEvidence(chip.dataset.target, chip));
+    });
+
+    const hitlBtn = document.getElementById('btn-hitl');
+    if (hitlBtn) {
+      hitlBtn.addEventListener('click', () => {
+        hitlBtn.textContent = '\u2713 Logged WO-88412-P1 (Audit ID #9402)';
+        hitlBtn.classList.add('approved');
+      });
+    }
+  }
+
+  document.querySelectorAll('#rca-mode-group .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => setRcaMode(btn.dataset.mode));
+  });
+  setRcaMode('hybrid');
+
+  /* ==================== SLIDE 3: IP ARCHITECTURE CLASSIFIER ==================== */
+  const ipAssets = [
+    {
+      title: 'ISA-18.2 Alarm Flood Triage Logic',
+      sub: 'Separating first-out causes from consequential cascades',
+      layer: 'lora',
+      why: 'Alarm rationalization is a repeatable reasoning pattern, not a single document. A behavioral LoRA internalizes how to rank causal chains across hundreds of historical incidents without bloated prompts.',
+      risk: 'In RAG-only, the LLM often dumps generic advice or weighs chattering secondary alarms equally with the initiating valve fault.'
+    },
+    {
+      title: 'Operator Shorthand & Plant Dialect',
+      sub: '"Shelved dP", "CW-P-401B->A", "sticky >70%"',
+      layer: 'lora',
+      why: 'Site-specific abbreviations and terse shift-log grammar are stable linguistic patterns. LoRA fine-tuning dramatically improves extraction accuracy on messy human logbooks.',
+      risk: 'Prompting a glossary of 500 plant acronyms into every call wastes context tokens and slows down Spark inference.'
+    },
+    {
+      title: 'Standard Operating Procedures (SOPs)',
+      sub: 'SOP-114 bypass instructions, startup checklists',
+      layer: 'rag',
+      why: 'SOPs are revised under Management of Change (MOC) and require exact clause citations. Keeping them in Sovereign RAG guarantees instant updates and zero stale instructions.',
+      risk: 'Baking SOPs into LoRA weights causes silent compliance violations whenever a procedure is updated.'
+    },
+    {
+      title: 'Recent Shift Logs & CMMS History',
+      sub: 'Today\'s pump swap, last week\'s WO-88412',
+      layer: 'rag',
+      why: 'Operational context changes hourly. Indexing shift logs and CMMS tickets into a local vector + keyword store (Qdrant) makes fresh history retrievable in milliseconds.',
+      risk: 'You cannot retrain a LoRA every shift; weights cannot hold live operational memory.'
+    },
+    {
+      title: 'Live Historian Time-Series Queries',
+      sub: 'OPC UA / PI / AspenTech telemetry slices',
+      layer: 'mcp',
+      why: 'Deterministic MCP tools query exact timestamps, compute slopes/deviations, and verify valve position vs. setpoint with 100% mathematical precision.',
+      risk: 'Asking an LLM to guess trends from raw text dumps wastes tokens and invites arithmetic hallucination.'
+    },
+    {
+      title: 'SIL Safety Limits & Interlock Bounds',
+      sub: 'Hard trip thresholds, LOTO rules, MPC constraints',
+      layer: 'mcp',
+      why: 'Safety-critical limits must be enforced by deterministic code and OT control logic—never probabilistic neural weights. MCP tools validate any AI recommendation against hard bounds.',
+      risk: 'Probabilistic weights can hallucinate "108\u00b0C" instead of "98\u00b0C", creating unacceptable plant safety exposure.'
+    },
+    {
+      title: 'Strict CMMS JSON & Audit Schema',
+      sub: 'SAP PM / Maximo work-order payload formatting',
+      layer: 'lora',
+      why: 'A lightweight LoRA trained on 500 valid tool-call traces teaches small 30B MoE models to emit rock-solid, schema-compliant payloads and accurate tool arguments on the first try.',
+      risk: 'Un-tuned local models frequently fail multi-step tool calling or break downstream ERP/CMMS parsers.'
+    },
+    {
+      title: 'User Access Control (RBAC / Plant Zones)',
+      sub: 'Who is allowed to see proprietary process IP',
+      layer: 'rag',
+      why: 'Document-level permissions are enforced deterministically at retrieval time before tokens ever reach the LLM—ensuring contractors only retrieve authorized unit data.',
+      risk: 'Once confidential IP is baked into LoRA weights, every user sharing that adapter can potentially extract it.'
+    }
+  ];
+
+  const ipGrid = document.getElementById('ip-grid');
+  ipAssets.forEach((asset, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'ip-card' + (idx === 0 ? ' active' : '');
+    const badgeColor = asset.layer === 'lora' ? 'purple' : (asset.layer === 'rag' ? 'emerald' : 'blue');
+    const badgeTxt = asset.layer === 'lora' ? 'LoRA' : (asset.layer === 'rag' ? 'RAG' : 'MCP');
+    btn.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4em;">
+        <span class="ip-card-title">${asset.title}</span>
+        <span class="badge ${badgeColor}" style="font-size:0.64em; padding:0.15em 0.5em;">${badgeTxt}</span>
+      </div>
+      <div class="ip-card-sub">${asset.sub}</div>
+    `;
+    btn.addEventListener('click', () => selectIpAsset(idx));
+    ipGrid.appendChild(btn);
+  });
+
+  function selectIpAsset(idx) {
+    const a = ipAssets[idx];
+    document.querySelectorAll('.ip-card').forEach((c, i) => c.classList.toggle('active', i === idx));
+    ['lora', 'rag', 'mcp'].forEach(l => {
+      document.getElementById('layer-' + l).classList.toggle('lit', l === a.layer);
+    });
+    const colorVar = a.layer === 'lora' ? 'var(--purple)' : (a.layer === 'rag' ? 'var(--emerald)' : 'var(--blue)');
+    const layerName = a.layer === 'lora' ? 'Behavioral LoRA Adapter' : (a.layer === 'rag' ? 'Sovereign RAG / Ontology' : 'Deterministic MCP / OT Backbone');
+    document.getElementById('ip-explanation').innerHTML = `
+      <div style="margin-bottom:0.3em;"><strong style="color:${colorVar};">Best Fit: ${layerName}</strong></div>
+      <div style="color:#E2E8F0; margin-bottom:0.35em;"><strong>Why:</strong> ${a.why}</div>
+      <div style="color:var(--amber);"><strong>Misplacement Risk:</strong> ${a.risk}</div>
+    `;
+  }
+  selectIpAsset(0);
+
+  /* ==================== SLIDE 4: DGX SPARK SIZER ==================== */
+  const sparkModels = [
+    {
+      id: 'gemma4-31b',
+      name: 'Gemma 4 31B (Dense)',
+      license: 'Apache 2.0',
+      weightsGb: 18.5,
+      kvPer128k: 14.0,
+      active: '31B Dense',
+      speed: '~12–15 tok/s',
+      tune: 'Easiest (Gold)',
+      maxCtx: '256K',
+      strengths: 'Most mature, predictable QLoRA/LoRA fine-tuning ecosystem; native vision (P&IDs/charts); clean Apache 2.0 licensing.',
+      weaknesses: 'Dense 31B reads all weights every token, so interactive decode speed is noticeably slower than MoE models on Spark\'s 273 GB/s bandwidth.'
+    },
+    {
+      id: 'gemma4-26b',
+      name: 'Gemma 4 26B-A4B (MoE)',
+      license: 'Apache 2.0',
+      weightsGb: 15.5,
+      kvPer128k: 9.0,
+      active: '~4B Active',
+      speed: '~45–60 tok/s',
+      tune: 'Good (MoE)',
+      maxCtx: '256K',
+      strengths: 'Tiny active footprint makes interactive operator chat and RAG reranking feel snappy on DGX Spark while retaining strong reasoning.',
+      weaknesses: 'MoE LoRA tuning requires careful expert/router target selection compared to dense 31B.'
+    },
+    {
+      id: 'qwen4-35b',
+      name: 'Qwen4-35B-A3B (MoE + PLE)',
+      license: 'Open Weights',
+      weightsGb: 32.0,
+      kvPer128k: 8.5,
+      active: '~3.8B Active',
+      speed: '~50–65 tok/s',
+      tune: 'Moderate',
+      maxCtx: '1M Tokens',
+      strengths: '1M context handles huge alarm logs & manuals; very fast token generation (~3.8B active); multimodal text/image/video support. (Note: Qwen 4 Flash has no open weights yet.)',
+      weaknesses: 'Hybrid Gated DeltaNet + Per-Layer Embeddings (~20.5B table) requires up-to-date PEFT/TRL recipes for LoRA fine-tuning.'
+    },
+    {
+      id: 'nemotron-light',
+      name: 'Nemotron 3.5 Lightning (30B-A3B)',
+      license: 'NVIDIA Open',
+      weightsGb: 18.0,
+      kvPer128k: 6.0,
+      active: '3B Active',
+      speed: '~60–75 tok/s',
+      tune: 'NeMo Native',
+      maxCtx: '1M Tokens',
+      strengths: 'Hybrid Mamba-2 + MoE slashes KV cache memory at long contexts; blazing fast agentic MCP tool loops; first-class NVIDIA NeMo / NIM support on Spark.',
+      weaknesses: 'Non-standard Mamba-2 hybrid architecture works best inside NVIDIA NeMo rather than generic HuggingFace scripts.'
+    },
+    {
+      id: 'nemotron-super',
+      name: 'Nemotron 3.5 Super VL (120B-A12B)',
+      license: 'NVIDIA Open',
+      weightsGb: 84.0,
+      kvPer128k: 16.0,
+      active: '12B Active',
+      speed: '~18–24 tok/s',
+      tune: 'Tight on 1 Box',
+      maxCtx: '1M Tokens',
+      strengths: 'Frontier-class complex reasoning & multimodal P&ID/chart inspection inside a single sovereign desktop using native Blackwell NVFP4.',
+      weaknesses: 'Leaves tight memory headroom for large KV caches or on-box QLoRA training; best paired with a second Spark or offline training box.'
+    }
+  ];
+
+  let selModelIdx = 3; // Nemotron 3.5 Lightning default
+  let ctxK = 128;
+  let loraCnt = 3;
+  let reserveTrain = false;
+
+  const sparkList = document.getElementById('spark-models');
+  sparkModels.forEach((m, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'model-opt' + (i === selModelIdx ? ' active' : '');
+    btn.innerHTML = `
+      <div>
+        <div style="font-weight:700; font-size:0.8em;">${m.name}</div>
+        <div style="font-size:0.69em; color:var(--text-muted);">${m.license} &bull; ${m.active} &bull; ${m.maxCtx} ctx</div>
+      </div>
+      <span class="mono" style="font-size:0.78em; color:var(--blue); font-weight:700;">~${m.weightsGb} GB</span>
+    `;
+    btn.addEventListener('click', () => {
+      selModelIdx = i;
+      updateSparkSizer();
+    });
+    sparkList.appendChild(btn);
+  });
+
+  function updateSparkSizer() {
+    document.querySelectorAll('.model-opt').forEach((el, i) => el.classList.toggle('active', i === selModelIdx));
+    const m = sparkModels[selModelIdx];
+
+    const wGb = m.weightsGb;
+    const kvGb = Number((m.kvPer128k * (ctxK / 128)).toFixed(1));
+    const loraGb = Number((loraCnt * 0.25).toFixed(1)); // ~250 MB resident per adapter incl buffers
+    const ragMcpGb = 5.5; // Embedder + Reranker + Qdrant + MCP servers
+    const osTrainGb = 6.0 + (reserveTrain ? 18.0 : 0);
+
+    const total = Number((wGb + kvGb + loraGb + ragMcpGb + osTrainGb).toFixed(1));
+    const free = Number((128 - total).toFixed(1));
+
+    document.getElementById('mem-total-txt').textContent = total + ' GB';
+    const freeEl = document.getElementById('mem-free-txt');
+    freeEl.textContent = (free >= 0 ? free : 0) + ' GB' + (free < 0 ? ' (OVERFLOW ' + Math.abs(free).toFixed(1) + ' GB)' : '');
+    freeEl.style.color = free < 0 ? 'var(--red)' : (free < 18 ? 'var(--amber)' : 'var(--emerald)');
+
+    const badge = document.getElementById('spark-fit-badge');
+    if (free < 0) {
+      badge.textContent = 'EXCEEDS 128 GB — REDUCE CTX OR TRAIN OFF-BOX';
+      badge.className = 'badge red';
+    } else if (free < 18) {
+      badge.textContent = 'TIGHT FIT — PRODUCTION INFERENCE ONLY';
+      badge.className = 'badge amber';
+    } else {
+      badge.textContent = 'COMFORTABLE SOVEREIGN FIT';
+      badge.className = 'badge emerald';
+    }
+
+    const denom = Math.max(128, total);
+    const segs = [
+      { gb: wGb, color: '#38BDF8', label: wGb + 'G' },
+      { gb: kvGb, color: '#818CF8', label: kvGb >= 6 ? kvGb + 'G' : '' },
+      { gb: Math.max(loraGb, loraCnt > 0 ? 1.2 : 0), color: '#C084FC', label: '' },
+      { gb: ragMcpGb, color: '#34D399', label: '' },
+      { gb: osTrainGb, color: '#FBBF24', label: osTrainGb >= 10 ? osTrainGb + 'G' : '' }
+    ];
+
+    document.getElementById('mem-bar').innerHTML = segs.map(s =>
+      `<div class="mem-seg" style="width:${(s.gb / denom * 100).toFixed(2)}%; background:${s.color};">${s.label}</div>`
+    ).join('');
+
+    document.getElementById('sp-active').textContent = m.active;
+    document.getElementById('sp-speed').textContent = m.speed;
+    document.getElementById('sp-tune').textContent = m.tune;
+    document.getElementById('sp-maxctx').textContent = m.maxCtx;
+
+    document.getElementById('spark-analysis').innerHTML = `
+      <div>
+        <div style="font-weight:700; color:var(--text-main); margin-bottom:0.35em;">${m.name} &mdash; Architectural Trade-offs</div>
+        <div style="color:#CBD5E1; margin-bottom:0.4em;"><strong style="color:var(--emerald);">Strengths:</strong> ${m.strengths}</div>
+        <div style="color:#CBD5E1;"><strong style="color:var(--red);">Weaknesses:</strong> ${m.weaknesses}</div>
+      </div>
+      <div style="margin-top:0.5em; padding-top:0.45em; border-top:1px solid var(--border); font-size:0.92em; color:var(--blue);">
+        <strong>Spark Rule of Thumb:</strong> Use <em>Gemma 4 31B</em> for easiest LoRA prototyping; use <em>Nemotron 3.5 Lightning</em> or <em>Qwen4-35B-A3B</em> for fast multi-agent RAG over long alarm logs.
+      </div>
+    `;
+  }
+
+  document.getElementById('rng-lora-cnt').addEventListener('input', (e) => {
+    loraCnt = Number(e.target.value);
+    document.getElementById('lbl-lora-cnt').textContent = loraCnt;
+    updateSparkSizer();
+  });
+
+  document.querySelectorAll('#ctx-group .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ctx-group .seg-btn').forEach(b => b.classList.remove('active', 'blue'));
+      btn.classList.add('active', 'blue');
+      ctxK = Number(btn.dataset.ctx);
+      updateSparkSizer();
+    });
+  });
+
+  document.getElementById('chk-train').addEventListener('change', (e) => {
+    reserveTrain = e.target.checked;
+    updateSparkSizer();
+  });
+
+  updateSparkSizer();
+
+  /* ==================== SLIDE 5: ROADMAP PHASES ==================== */
+  const phaseGates = [
+    'Gate 1: Grounded SOP Citation Accuracy >= 85% & Read-Only OT Isolation Verified',
+    'Gate 2: >= 500 Engineer-Verified RCA Traces & Holdout Incident Benchmark Built',
+    'Gate 3: LoRA Outperforms Base+RAG on First-Out RCA Precision with Zero Safety Regression'
+  ];
+
+  document.querySelectorAll('.phase-box').forEach(box => {
+    box.addEventListener('click', () => {
+      const idx = Number(box.dataset.phase);
+      document.querySelectorAll('.phase-box').forEach((b, i) => b.classList.toggle('active', i === idx));
+      document.getElementById('phase-gate').textContent = phaseGates[idx];
+    });
+  });
+})();
+</script>
+</body>
+</html>

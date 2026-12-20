@@ -34,7 +34,7 @@ Marp directives such as `<!-- _class: lead -->` are dropped from the stage and f
 
 ## Limits
 
-- Interactive HTML, Marp themes, and reveal runtimes are out of scope. Use a future HTML open path for live widgets.
+- Interactive HTML, Marp themes, and reveal runtimes are out of scope. Open live widgets as an HTML deck ([`docs/html.md`](./html.md)).
 - Links on the slide do not navigate the Present window.
 - Remote and sibling images are blocked by Present’s renderer CSP (`img-src` is `'self' data: blob:`). Prefer `data:` images if a slide needs a picture.
 - Stage engine (Auto / Extend / Hi‑fi / Raster) applies to PPTX only.

@@ -10,8 +10,7 @@ describe('assertReadablePresentationPath', () => {
     await expect(assertReadablePresentationPath('https://docs.google.com/presentation/d/x')).rejects.toThrow(
       /Link/,
     )
-    await expect(assertReadablePresentationPath('/tmp/notes.txt')).rejects.toThrow(/PowerPoint/)
-    await expect(assertReadablePresentationPath('/tmp/notes.html')).rejects.toThrow(/Markdown/)
+    await expect(assertReadablePresentationPath('/tmp/notes.txt')).rejects.toThrow(/HTML/)
     await expect(assertReadablePresentationPath('/tmp/deck.pptx\0.jpg')).rejects.toThrow(/Invalid/)
   })
 
@@ -29,6 +28,14 @@ describe('assertReadablePresentationPath', () => {
       const markdown = path.join(dir, 'talk.markdown')
       await fs.writeFile(markdown, '# Slide\n')
       await expect(assertReadablePresentationPath(markdown)).resolves.toBe(await fs.realpath(markdown))
+
+      const html = path.join(dir, 'talk.html')
+      await fs.writeFile(html, '<section class="slide">Hi</section>')
+      await expect(assertReadablePresentationPath(html)).resolves.toBe(await fs.realpath(html))
+
+      const htm = path.join(dir, 'talk.htm')
+      await fs.writeFile(htm, '<p>Hi</p>')
+      await expect(assertReadablePresentationPath(htm)).resolves.toBe(await fs.realpath(htm))
 
       const pkg = path.join(dir, 'Deck.key')
       await fs.mkdir(path.join(pkg, 'Index'), { recursive: true })

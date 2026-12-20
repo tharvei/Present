@@ -54,3 +54,4 @@ Helpers inherit via `build/entitlements.mas.inherit.plist`.
 - **LibreOffice Raster** (`soffice` spawn) will not work in the sandbox unless you drop that engine for store builds.
 - **Keynote `.key` open** (Apple Events → Keynote export) is for Developer ID / direct download builds; MAS sandbox generally blocks that automation — users should export PPTX/PDF in Keynote first. See [`docs/keynote.md`](./keynote.md).
 - Google OAuth / local loopback sign-in is not used in v0.3.0 (Link is public export only).
+- **HTML sibling assets** — opening a `.html` file may not grant its directory in the MAS sandbox, so CSS/JS/images next to the file can fail until a later folder grant. Single-file HTML still opens.

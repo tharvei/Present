@@ -98,6 +98,14 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(rootDir, 'index.html'),
+        'html-overlay': path.resolve(rootDir, 'html-overlay.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     pptxWorkerAssets(),

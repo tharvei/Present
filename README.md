@@ -2,7 +2,7 @@
 
 **Present** is a full-window PowerPoint presenter: easy to present, and easy to stay present. Minimal chrome so discussion stays on the content — not the tool.
 
-Open a `.pptx`, `.pdf`, Markdown `.md` deck, or a **Google Slides** Share link (exported as PPTX), fill the window with the current slide, and jump anywhere via a collapsible side filmstrip of slide previews. The stage **stays on the current window and display** (no surprise screen swaps), so Teams/Zoom share targets stay predictable.
+Open a `.pptx`, `.pdf`, Markdown `.md` deck, HTML `.html` guest, or a **Google Slides** Share link (exported as PPTX), fill the window with the current slide, and jump anywhere via a collapsible side filmstrip of slide previews. The stage **stays on the current window and display** (no surprise screen swaps), so Teams/Zoom share targets stay predictable.
 
 Empty / opening screen: Present app icon above the brand, MIT credit bottom-left (**By Trygve Harvei, 2026 MIT License**).
 
@@ -28,13 +28,13 @@ npm run postinstall   # repairs Electron Frameworks extract if needed
 npm run dev
 ```
 
-This starts Vite and launches the Electron window. Try `samples/demo.pptx` or `samples/demo.md`.
+This starts Vite and launches the Electron window. Try `samples/demo.pptx`, `samples/demo.md`, or `samples/sovereign-lora-industrial-rca-16x9.html`.
 
 ### Useful shortcuts
 
 | Action | Shortcut |
 | --- | --- |
-| Open `.pptx` / `.pdf` / `.md` (macOS also `.key`) | `⌘O` / `Ctrl+O` (Markdown `---` slides: [`docs/markdown.md`](docs/markdown.md); Keynote → PPTX on macOS only: [`docs/keynote.md`](docs/keynote.md)) |
+| Open `.pptx` / `.pdf` / `.md` / `.html` (macOS also `.key`) | `⌘O` / `Ctrl+O` (Markdown `---` slides: [`docs/markdown.md`](docs/markdown.md); HTML guest: [`docs/html.md`](docs/html.md); Keynote → PPTX on macOS only: [`docs/keynote.md`](docs/keynote.md)) |
 | Open Google Slides / Drive **Link** | Titlebar **Link** / empty **Open Link** / File → **Open Link…** / `⌘⇧O` / `Ctrl+Shift+O` (anyone-with-link; see [`docs/google-slides.md`](docs/google-slides.md)) |
 | Recent files | Titlebar **Recent** (last 5 successful opens) |
 | Prev / next slide | `←` `→` / `↑` `↓` / `PageUp` `PageDown` / `Space` |
@@ -58,7 +58,7 @@ This starts Vite and launches the Electron window. Try `samples/demo.pptx` or `s
 
 ## What’s working (v0.3)
 
-- Open `.pptx`, `.pdf` (pages as slides), Markdown `.md` / `.markdown` (`---` slides), or on **macOS** `.key` (Keynote → PPTX) from File → Open, empty-state CTA, or Recent — see [`docs/markdown.md`](docs/markdown.md) and [`docs/keynote.md`](docs/keynote.md). Windows: PPTX/PDF/Markdown/Link.
+- Open `.pptx`, `.pdf` (pages as slides), Markdown `.md` / `.markdown` (`---` slides), HTML `.html` / `.htm` (isolated guest), or on **macOS** `.key` (Keynote → PPTX) from File → Open, empty-state CTA, or Recent — see [`docs/markdown.md`](docs/markdown.md), [`docs/html.md`](docs/html.md), and [`docs/keynote.md`](docs/keynote.md). Windows: PPTX/PDF/Markdown/HTML/Link.
 - **Link** — Google Slides / Drive Share URL → PPTX via **anyone-with-link** anonymous export (no Google sign-in in v0.3.0); see [`docs/google-slides.md`](docs/google-slides.md)
 - Stage engines: **Auto** (connector scan → sticky Extend or Hi‑fi), force **Extend**, **Hi‑fi**, or **Raster** (LibreOffice → PDF pages)
 - True contain-fit on Hi‑fi/OSS so ink and slide stay aligned on resize

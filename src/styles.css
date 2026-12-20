@@ -714,6 +714,43 @@ html.platform-darwin .error-banner {
   background: #fff;
 }
 
+.stage-frame--html {
+  display: grid;
+  place-items: stretch;
+  background: var(--stage-matte);
+}
+
+.stage-stack--html {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: transparent;
+}
+
+.html-stage-placeholder {
+  width: 100%;
+  height: 100%;
+  background: var(--stage-matte);
+  color: transparent;
+}
+
+.html-guest-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #050403;
+}
+
+.html-overlay-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
 .stage-frame--md {
   display: grid;
   place-items: center;

@@ -35,8 +35,10 @@ import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/bla
 import { formatBridgeError, isKeynoteFileName } from '@/lib/bridge-error'
 import { isPdfBytes, isPdfFileName } from '@/lib/pdf-deck'
 import { isMarkdownFileName } from '@/lib/markdown-deck'
+import { isHtmlFileName } from '@/lib/html-deck'
 import { PdfDeckWorkspace } from './components/PdfDeckWorkspace'
 import { MarkdownDeckWorkspace } from './components/MarkdownDeckWorkspace'
+import { HtmlDeckWorkspace } from './components/HtmlDeckWorkspace'
 import presentIcon from '@/assets/present-icon.png'
 
 function fileNameFromPath(filePath: string): string {
@@ -47,7 +49,7 @@ type OpenDeck = {
   filePath: string
   fileName: string
   source: ArrayBuffer
-  kind: 'pptx' | 'pdf' | 'markdown'
+  kind: 'pptx' | 'pdf' | 'markdown' | 'html'
 }
 
 export default function App() {
@@ -82,7 +84,7 @@ export default function App() {
   const hasPresentApi = typeof window !== 'undefined' && Boolean(window.present)
   const platform = window.present?.platform
   const isMac = platform === 'darwin'
-  // Keynote is a macOS open path only; Windows UX is PPTX/PDF/Markdown/Link.
+  // Keynote is a macOS open path only; Windows UX is PPTX/PDF/Markdown/HTML/Link.
   const keynoteOpenSupported = !platform || platform === 'darwin'
   const resolvedStageEngine = resolveStageEngine(stageEnginePreference, autoPick)
 
@@ -110,14 +112,16 @@ export default function App() {
   }, [deck, fullscreen])
 
   useEffect(() => {
-    if (!deck || deck.kind === 'pdf' || deck.kind === 'markdown') {
+    if (!deck || deck.kind === 'pdf' || deck.kind === 'markdown' || deck.kind === 'html') {
       setAutoPick(null)
       setAutoReason(
         deck?.kind === 'pdf'
           ? 'PDF pages (raster)'
           : deck?.kind === 'markdown'
             ? 'Markdown slides'
-            : null,
+            : deck?.kind === 'html'
+              ? 'HTML guest'
+              : null,
       )
       return
     }
@@ -291,6 +295,21 @@ export default function App() {
     // Drop the previous deck so a long Keynote convert does not leave a stale stage up.
     setDeck(null)
     try {
+      if (isHtmlFileName(fileName)) {
+        // Keep untrusted HTML out of the Present renderer; the guest loads it.
+        setDeck({
+          filePath,
+          fileName,
+          source: new ArrayBuffer(0),
+          kind: 'html',
+        })
+        setCanClearAnnotate(false)
+        setAnnotateMode('off')
+        setBlankMode('off')
+        setRecentPaths(rememberRecentPath(filePath))
+        console.info('[present] loaded', filePath, '(html guest)')
+        return
+      }
       const bytes = await window.present.readFile(filePath)
       const copy = new Uint8Array(bytes.byteLength)
       copy.set(bytes)
@@ -553,7 +572,32 @@ export default function App() {
 
       <div className={`workspace ${deck && filmstripCollapsed ? 'is-filmstrip-hidden' : ''}`}>
         {deck ? (
-          deck.kind === 'markdown' ? (
+          deck.kind === 'html' ? (
+            <HtmlDeckWorkspace
+              key={`${deck.filePath}-html`}
+              filePath={deck.filePath}
+              fileName={deck.fileName}
+              filmstripCollapsed={filmstripCollapsed}
+              pointerEnabled={pointerEnabled}
+              cameoEnabled={cameoEnabled}
+              annotateMode={annotateMode}
+              annotateColor={annotateColor}
+              annotateWidth={annotateWidth}
+              annotateClearRef={clearAnnotateRef}
+              onAnnotateCanClearChange={setCanClearAnnotate}
+              notesOpen={notesOpen}
+              onToggleNotes={() => setNotesOpen((v) => !v)}
+              blankMode={blankMode}
+              onBlankModeChange={setBlankMode}
+              onToggleFilmstrip={() => setFilmstripCollapsed((v) => !v)}
+              onCameoDenied={(message) => {
+                setCameoEnabled(false)
+                setError(message)
+              }}
+              onError={(message) => setError(message)}
+              onReady={(count) => console.info('[present] html slides', count)}
+            />
+          ) : deck.kind === 'markdown' ? (
             <MarkdownDeckWorkspace
               key={`${deck.filePath}-md`}
               source={deck.source}
@@ -667,8 +711,8 @@ export default function App() {
                       ? loadingLabel
                       : engineReady
                         ? keynoteOpenSupported
-                          ? 'Open .pptx / .pdf / .md / .key'
-                          : 'Open .pptx / .pdf / .md'
+                          ? 'Open .pptx / .pdf / .md / .html / .key'
+                          : 'Open .pptx / .pdf / .md / .html'
                         : 'Preparing engine…'}
                 </button>
                 <button

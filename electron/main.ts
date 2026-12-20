@@ -28,11 +28,24 @@ import { readPdfjsResource } from './pdfjs-resources'
 import { assertReadablePresentationPath } from './safe-path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 import { fetchPublicGoogleSlidesPptx } from './google-slides-fetch'
-import { isTrustedIpcSender } from './ipc-guard'
+import { isTrustedIpcSender, isTrustedUiIpcSender } from './ipc-guard'
 import { isAllowedRendererNavigation } from './renderer-navigation'
+import {
+  closeHtmlGuest,
+  getHtmlOverlayContents,
+  htmlGuestGoTo,
+  isActiveHtmlGuestUrl,
+  openHtmlGuest,
+  ensureHtmlGuestProtocol,
+  registerHtmlGuestScheme,
+  setHtmlGuestHost,
+  setHtmlGuestLayout,
+  syncHtmlGuestWindow,
+} from './html-guest'
 
 /** Must run before app ready so every renderer is sandboxed. */
 app.enableSandbox()
+registerHtmlGuestScheme()
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -99,6 +112,35 @@ function assertTrustedIpc(event: Electron.IpcMainInvokeEvent) {
   }
 }
 
+function assertTrustedUiIpc(event: Electron.IpcMainInvokeEvent) {
+  const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
+  if (!isTrustedUiIpcSender(event.sender, contents, getHtmlOverlayContents(), !contents)) {
+    throw new Error('Untrusted IPC sender.')
+  }
+}
+
+function isHtmlOverlayUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    if (process.env.VITE_DEV_SERVER_URL) {
+      const dev = new URL(process.env.VITE_DEV_SERVER_URL)
+      return parsed.origin === dev.origin && parsed.pathname.endsWith('/html-overlay.html')
+    }
+    return parsed.protocol === 'file:' && parsed.pathname.endsWith('/html-overlay.html')
+  } catch {
+    return false
+  }
+}
+
+async function loadHtmlOverlay(win: BrowserWindow) {
+  if (process.env.VITE_DEV_SERVER_URL) {
+    const base = process.env.VITE_DEV_SERVER_URL.replace(/\/$/, '')
+    await win.loadURL(`${base}/html-overlay.html`)
+    return
+  }
+  await win.loadFile(path.join(process.env.DIST!, 'html-overlay.html'))
+}
+
 function hardenWebContents(contents: Electron.WebContents) {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   const blockDisallowed = (event: { preventDefault: () => void }, url: string) => {
@@ -111,9 +153,22 @@ function hardenWebContents(contents: Electron.WebContents) {
       event.preventDefault()
     }
   }
-  contents.on('will-navigate', (event, url) => blockDisallowed(event, url))
-  contents.on('will-redirect', (event, url) => blockDisallowed(event, url))
+  contents.on('will-navigate', (event, url) => {
+    if (
+      isActiveHtmlGuestUrl(url) &&
+      (!mainWindow || contents !== mainWindow.webContents)
+    ) {
+      return
+    }
+    if (isHtmlOverlayUrl(url)) return
+    blockDisallowed(event, url)
+  })
+  contents.on('will-redirect', (event, url) => {
+    if (isHtmlOverlayUrl(url) || isActiveHtmlGuestUrl(url)) return
+    blockDisallowed(event, url)
+  })
   contents.on('will-frame-navigate', (event) => {
+    if (isActiveHtmlGuestUrl(event.url) || isHtmlOverlayUrl(event.url)) return
     blockDisallowed(event, event.url)
   })
   contents.on('will-attach-webview', (event) => {
@@ -202,19 +257,34 @@ function createWindow() {
     mainWindow?.webContents.send('present:fullscreen-changed', true)
     setFullscreenMenuLabel(true)
     // Renderer re-asserts keep-awake (deck ∧ fullscreen) after this event.
+    syncHtmlGuestWindow()
   })
   mainWindow.on('leave-full-screen', () => {
     mainWindow?.webContents.send('present:fullscreen-changed', false)
     setFullscreenMenuLabel(false)
     // Windowed: never hold a display-sleep blocker (do not wait on renderer).
     stopPresentPowerBlocker()
+    syncHtmlGuestWindow()
   })
+  mainWindow.on('move', () => syncHtmlGuestWindow())
+  mainWindow.on('resize', () => syncHtmlGuestWindow())
 
   mainWindow.on('closed', () => {
     stopPresentPowerBlocker()
+    closeHtmlGuest()
+    setHtmlGuestHost(null, null)
     mainWindow = null
     rendererReady = false
   })
+
+  setHtmlGuestHost(
+    mainWindow,
+    (channel, payload) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      mainWindow.webContents.send(channel, payload)
+    },
+    loadHtmlOverlay,
+  )
 }
 
 function setFullscreenMenuLabel(isFullscreen: boolean) {
@@ -333,12 +403,13 @@ function openDialogFilters(): Electron.FileFilter[] {
       name: 'Presentations',
       extensions:
         process.platform === 'darwin'
-          ? ['pptx', 'pdf', 'md', 'markdown', 'key']
-          : ['pptx', 'pdf', 'md', 'markdown'],
+          ? ['pptx', 'pdf', 'md', 'markdown', 'html', 'htm', 'key']
+          : ['pptx', 'pdf', 'md', 'markdown', 'html', 'htm'],
     },
     { name: 'PowerPoint', extensions: ['pptx'] },
     { name: 'PDF', extensions: ['pdf'] },
     { name: 'Markdown', extensions: ['md', 'markdown'] },
+    { name: 'HTML', extensions: ['html', 'htm'] },
   ]
   if (process.platform === 'darwin') {
     filters.push({ name: 'Keynote', extensions: ['key'] })
@@ -366,6 +437,7 @@ async function openPresentationDialog(): Promise<string | null> {
 }
 
 app.whenReady().then(() => {
+  void ensureHtmlGuestProtocol()
   app.on('web-contents-created', (_event, contents) => {
     // Full navigation allowlist on app windows only — DevTools is type "remote".
     if (contents.getType() === 'window') {
@@ -378,14 +450,16 @@ app.whenReady().then(() => {
     })
   })
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
-    const fromOurWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents)
-    callback(fromOurWindow && permission === 'media')
+    const fromMain = Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents)
+    const fromOverlay = Boolean(wc && wc === getHtmlOverlayContents())
+    callback((fromMain || fromOverlay) && permission === 'media')
   })
   session.defaultSession.setPermissionCheckHandler((wc, permission) => {
-    const fromOurWindow = Boolean(
+    const fromMain = Boolean(
       mainWindow && !mainWindow.isDestroyed() && wc && wc === mainWindow.webContents,
     )
-    return fromOurWindow && permission === 'media'
+    const fromOverlay = Boolean(wc && wc === getHtmlOverlayContents())
+    return (fromMain || fromOverlay) && permission === 'media'
   })
 
   applyDockIcon()
@@ -469,7 +543,7 @@ ipcMain.handle('present:is-fullscreen', (event) => {
 })
 
 ipcMain.handle('present:request-camera', async (event) => {
-  assertTrustedIpc(event)
+  assertTrustedUiIpc(event)
   if (process.platform === 'darwin') {
     const status = systemPreferences.getMediaAccessStatus('camera')
     if (status === 'granted') return true
@@ -509,4 +583,31 @@ ipcMain.handle('present:convert-pptx-pdf', async (event, bytes: Uint8Array) => {
 ipcMain.handle('present:pdfjs-resource', async (event, kind: unknown, filename: unknown) => {
   assertTrustedIpc(event)
   return readPdfjsResource(kind, filename, process.env.DIST)
+})
+
+ipcMain.handle('present:html-guest-open', async (event, filePath: unknown) => {
+  assertTrustedIpc(event)
+  closeHtmlGuest()
+  return openHtmlGuest(filePath)
+})
+
+ipcMain.handle('present:html-guest-close', (event) => {
+  assertTrustedIpc(event)
+  closeHtmlGuest()
+})
+
+ipcMain.handle('present:html-guest-goto', async (event, index: unknown) => {
+  assertTrustedIpc(event)
+  await htmlGuestGoTo(index)
+})
+
+ipcMain.handle('present:html-guest-layout', (event, bounds: unknown, overlay: unknown) => {
+  assertTrustedIpc(event)
+  setHtmlGuestLayout(bounds, overlay)
+})
+
+ipcMain.handle('present:html-overlay-event', (event, payload: unknown) => {
+  assertTrustedUiIpc(event)
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.webContents.send('present:html-overlay-event', payload)
 })
