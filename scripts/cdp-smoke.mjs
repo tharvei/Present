@@ -11,6 +11,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PPTX = path.join(ROOT, 'samples/demo.pptx')
 const PDF = path.join(ROOT, 'samples/demo.pdf')
 const MD = path.join(ROOT, 'samples/demo.md')
+const HTML = path.join(ROOT, 'samples/sovereign-lora-industrial-rca-16x9.html')
 const KEY = path.join(ROOT, 'samples/smoke.key')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -113,6 +114,7 @@ async function openAndCheck(name, filePath, expectName, timeoutMs) {
 await openAndCheck('pptx', PPTX, 'demo.pptx', 30_000)
 await openAndCheck('pdf', PDF, 'demo.pdf', 30_000)
 await openAndCheck('markdown', MD, 'demo.md', 30_000)
+await openAndCheck('html', HTML, 'sovereign-lora-industrial-rca-16x9.html', 30_000)
 
 if (existsSync(KEY)) {
   // Keynote may fail Automation on CI hosts — accept clean error banner without IPC prefix.

@@ -20,13 +20,22 @@ export type PresentPowerStatus = {
   type: 'prevent-display-sleep' | null
 }
 
+export type HtmlGuestOpenResult = {
+  filePath: string
+  fileName: string
+  url: string
+  slideCount: number
+  labels: string[]
+  index: number
+}
+
 export type PresentApi = {
   /** Node process.platform from the main/preload process. */
   platform: NodeJS.Platform
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
-  /** Read .pptx/.pdf/.md bytes, or convert .key → PPTX bytes (Keynote/LibreOffice). */
+  /** Read .pptx/.pdf/.md/.html bytes, or convert .key → PPTX bytes (Keynote/LibreOffice). */
   readFile: (filePath: string) => Promise<Uint8Array>
   /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
@@ -54,11 +63,28 @@ export type PresentApi = {
     kind: 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl',
     filename: string,
   ) => Promise<Uint8Array>
+  htmlGuestOpen: (filePath: string) => Promise<HtmlGuestOpenResult>
+  htmlGuestClose: () => Promise<void>
+  htmlGuestGoTo: (index: number) => Promise<void>
+  htmlGuestLayout: (
+    bounds: { x: number; y: number; width: number; height: number },
+    overlay: unknown,
+  ) => Promise<void>
+  htmlOverlayEvent: (event: unknown) => Promise<void>
   onFileOpened: (cb: (filePath: string) => void) => () => void
   onToggleFilmstrip: (cb: () => void) => () => void
   onOpenGoogleSlides: (cb: () => void) => () => void
   /** Fired when Electron enter/leave-full-screen changes (menu, F, traffic lights, etc.). */
   onFullscreenChange: (cb: (fullscreen: boolean) => void) => () => void
+  onHtmlGuestEvent: (cb: (event: unknown) => void) => () => void
+  onHtmlOverlayState: (cb: (state: unknown) => void) => () => void
+  onHtmlOverlayEvent: (cb: (event: unknown) => void) => () => void
+}
+
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const handler = (_: Electron.IpcRendererEvent, payload: T) => cb(payload)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
 }
 
 const api: PresentApi = {
@@ -79,6 +105,12 @@ const api: PresentApi = {
   convertPptxToPdf: (bytes) => ipcRenderer.invoke('present:convert-pptx-pdf', bytes),
   readPdfjsResource: (kind, filename) =>
     ipcRenderer.invoke('present:pdfjs-resource', kind, filename),
+  htmlGuestOpen: (filePath) => ipcRenderer.invoke('present:html-guest-open', filePath),
+  htmlGuestClose: () => ipcRenderer.invoke('present:html-guest-close'),
+  htmlGuestGoTo: (index) => ipcRenderer.invoke('present:html-guest-goto', index),
+  htmlGuestLayout: (bounds, overlay) =>
+    ipcRenderer.invoke('present:html-guest-layout', bounds, overlay),
+  htmlOverlayEvent: (event) => ipcRenderer.invoke('present:html-overlay-event', event),
   onFileOpened: (cb) => {
     const handler = (_: Electron.IpcRendererEvent, filePath: string) => cb(filePath)
     ipcRenderer.on('present:file-opened', handler)
@@ -99,6 +131,9 @@ const api: PresentApi = {
     ipcRenderer.on('present:fullscreen-changed', handler)
     return () => ipcRenderer.removeListener('present:fullscreen-changed', handler)
   },
+  onHtmlGuestEvent: (cb) => subscribe('present:html-guest-event', cb),
+  onHtmlOverlayState: (cb) => subscribe('present:html-overlay-state', cb),
+  onHtmlOverlayEvent: (cb) => subscribe('present:html-overlay-event', cb),
 }
 
 contextBridge.exposeInMainWorld('present', api)

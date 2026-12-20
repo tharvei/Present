@@ -130,16 +130,18 @@ export function SettingsMenu({
               {keynoteOpenSupported ? (
                 <>
                   <strong>Link</strong> opens anyone-with-link Slides URLs. Open{' '}
-                  <strong>.md</strong> decks split on <strong>---</strong>. Open a local{' '}
-                  <strong>.key</strong> to convert via Keynote (or LibreOffice) → PPTX. Limits:
-                  docs/markdown.md, docs/google-slides.md, docs/keynote.md.
+                  <strong>.md</strong> decks split on <strong>---</strong>. Open{' '}
+                  <strong>.html</strong> as a live guest. Open a local <strong>.key</strong> to
+                  convert via Keynote (or LibreOffice) → PPTX. Limits: docs/markdown.md,
+                  docs/html.md, docs/google-slides.md, docs/keynote.md.
                 </>
               ) : (
                 <>
                   <strong>Link</strong> opens anyone-with-link Slides URLs. Windows opens{' '}
-                  <strong>.pptx</strong> / <strong>.pdf</strong> / <strong>.md</strong> (and
-                  Link). Keynote stays mac-only — export PPTX/PDF on a Mac. Limits:
-                  docs/markdown.md, docs/google-slides.md, docs/keynote.md.
+                  <strong>.pptx</strong> / <strong>.pdf</strong> / <strong>.md</strong> /{' '}
+                  <strong>.html</strong> (and Link). Keynote stays mac-only — export PPTX/PDF on
+                  a Mac. Limits: docs/markdown.md, docs/html.md, docs/google-slides.md,
+                  docs/keynote.md.
                 </>
               )}
             </p>

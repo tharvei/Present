@@ -34,6 +34,9 @@ const SLIDE_CONTENT_SELECTORS = [
   '[data-rpv-slide-wrapper]',
   '.pdf-stage-canvas',
   '.markdown-slide-surface',
+  '.html-stage-placeholder',
+  '.stage-frame--html',
+  '.html-overlay-stage',
 ] as const
 
 export const ANNOTATE_COLORS = [
