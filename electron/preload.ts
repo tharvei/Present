@@ -1,4 +1,4 @@
-import { clipboard, contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
 export type GoogleSlidesFetchResult = {
   bytes: Uint8Array
@@ -30,8 +30,8 @@ export type PresentApi = {
   readFile: (filePath: string) => Promise<Uint8Array>
   /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>
-  /** Sync clipboard text (Edit menu paste + Slides dialog Cmd/Ctrl+V). */
-  readClipboardText: () => string
+  /** Clipboard text via main process (Electron 44+ removed renderer clipboard). */
+  readClipboardText: () => Promise<string>
   toggleFullscreen: () => Promise<boolean>
   isFullscreen: () => Promise<boolean>
   /** macOS camera TCC prompt (and Electron media permission). */
@@ -68,7 +68,7 @@ const api: PresentApi = {
   openPath: (filePath: string) => ipcRenderer.invoke('present:open-path', filePath),
   readFile: (filePath: string) => ipcRenderer.invoke('present:read-file', filePath),
   fetchGoogleSlides: (url) => ipcRenderer.invoke('present:fetch-google-slides', url),
-  readClipboardText: () => clipboard.readText(),
+  readClipboardText: () => ipcRenderer.invoke('present:read-clipboard-text'),
   toggleFullscreen: () => ipcRenderer.invoke('present:toggle-fullscreen'),
   isFullscreen: () => ipcRenderer.invoke('present:is-fullscreen'),
   requestCameraAccess: () => ipcRenderer.invoke('present:request-camera'),

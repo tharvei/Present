@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  clipboard,
   ipcMain,
   Menu,
   nativeImage,
@@ -27,6 +28,8 @@ import {
 import { readPdfjsResource } from './pdfjs-resources'
 import { assertReadablePresentationPath } from './safe-path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
+import { assertSafePptxZip } from '../src/lib/pptx-zip-guard'
+import { isPdfBytes } from '../src/lib/pdf-deck'
 import { fetchPublicGoogleSlidesPptx } from './google-slides-fetch'
 import { isTrustedIpcSender } from './ipc-guard'
 import { isAllowedRendererNavigation } from './renderer-navigation'
@@ -377,15 +380,15 @@ app.whenReady().then(() => {
       event.preventDefault()
     })
   })
-  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
     const fromOurWindow = Boolean(mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents)
-    callback(fromOurWindow && permission === 'media')
+    callback(fromOurWindow && isCameraOnlyMediaPermission(permission, details))
   })
-  session.defaultSession.setPermissionCheckHandler((wc, permission) => {
+  session.defaultSession.setPermissionCheckHandler((wc, permission, _origin, details) => {
     const fromOurWindow = Boolean(
       mainWindow && !mainWindow.isDestroyed() && wc && wc === mainWindow.webContents,
     )
-    return fromOurWindow && permission === 'media'
+    return fromOurWindow && isCameraOnlyMediaCheck(permission, details)
   })
 
   applyDockIcon()
@@ -404,6 +407,32 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   stopPresentPowerBlocker()
+})
+
+const MAX_CLIPBOARD_TEXT = 8192
+
+function isCameraOnlyMediaPermission(
+  permission: string,
+  details: Electron.PermissionRequest | Electron.MediaAccessPermissionRequest,
+): boolean {
+  if (permission !== 'media') return false
+  const types = 'mediaTypes' in details ? details.mediaTypes : undefined
+  if (!types || types.length === 0) return false
+  return types.every((type) => type === 'video')
+}
+
+function isCameraOnlyMediaCheck(
+  permission: string,
+  details: Electron.PermissionCheckHandlerHandlerDetails,
+): boolean {
+  if (permission !== 'media') return false
+  return details.mediaType !== 'audio'
+}
+
+ipcMain.handle('present:read-clipboard-text', async (event) => {
+  assertTrustedIpc(event)
+  const text = await clipboard.readText()
+  return typeof text === 'string' ? text.slice(0, MAX_CLIPBOARD_TEXT) : ''
 })
 
 ipcMain.handle('present:renderer-ready', async (event) => {
@@ -440,8 +469,14 @@ ipcMain.handle('present:read-file', async (event, filePath: string) => {
     return convertKeynoteToPptx(safePath)
   }
   const buf = await fs.readFile(safePath)
+  const bytes = new Uint8Array(buf)
+  const ext = path.extname(safePath).toLowerCase()
+  // Markdown and PDF are not ZIP packages; only PPTX needs the inflate guard.
+  if (ext === '.pptx' || (!isPdfBytes(bytes) && ext !== '.md' && ext !== '.markdown' && ext !== '.pdf')) {
+    assertSafePptxZip(bytes)
+  }
   // Return a Uint8Array (not a sliced ArrayBuffer view) — clones cleanly over IPC.
-  return new Uint8Array(buf)
+  return bytes
 })
 
 ipcMain.handle('present:keynote-status', async (event) => {
@@ -503,6 +538,7 @@ ipcMain.handle('present:convert-pptx-pdf', async (event, bytes: Uint8Array) => {
   if (bytes.byteLength > MAX_PRESENTATION_BYTES) {
     throw new Error('Presentation is too large to rasterize.')
   }
+  assertSafePptxZip(bytes)
   return convertPptxToPdf(bytes)
 })
 

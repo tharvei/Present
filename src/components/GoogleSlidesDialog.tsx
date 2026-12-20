@@ -76,12 +76,13 @@ export function GoogleSlidesDialog({ open, busy, onClose, onSubmit }: Props) {
             onKeyDown={(e) => {
               // Electron without Edit→Paste roles never delivers paste; bridge clipboard as fallback.
               if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v' && !busy) {
-                const text = window.present?.readClipboardText?.()
-                if (typeof text === 'string' && text.length > 0) {
-                  e.preventDefault()
-                  setUrl(text.trim())
-                  return
-                }
+                e.preventDefault()
+                void window.present?.readClipboardText?.().then((text) => {
+                  if (typeof text === 'string' && text.length > 0) {
+                    setUrl(text.trim())
+                  }
+                })
+                return
               }
               if (e.key === 'Enter') {
                 e.preventDefault()

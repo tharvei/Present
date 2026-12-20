@@ -18,7 +18,7 @@ Recent remembers the original `.key` path; reopening converts again (cached by p
 
 First Keynote open may prompt **System Settings → Privacy & Security → Automation** — allow **Present** to control **Keynote**.
 
-Present retries export (scripted open + LaunchServices open of the front document). Empty-state shows **Converting Keynote…** while that runs.
+Present retries export (scripted open + LaunchServices open of the front document). Empty-state shows **Converting Keynote…** while that runs. Export closes only the temporary copy Present opened — other Keynote documents stay open.
 
 ### Automation errors (−1712 / −609)
 
