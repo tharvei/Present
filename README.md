@@ -16,8 +16,8 @@ Well-maintained MIT/ISC/Apache open-source components are preferred over reinven
 
 ## Requirements
 
-- Node.js 20+ (tested with 26)
-- macOS recommended (window chrome uses `hiddenInset` traffic lights); Windows ARM packaging is supported (`npm run dist:win`)
+- Node.js 22.13+ (Electron 45 / pdf.js 6)
+- macOS 13+ recommended (window chrome uses `hiddenInset` traffic lights); Windows ARM packaging is supported (`npm run dist:win`)
 
 ## Develop
 

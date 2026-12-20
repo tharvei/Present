@@ -18,6 +18,8 @@ export type PdfjsDocumentInit = {
   useWorkerFetch: false
   useSystemFonts: false
   enableXfa: false
+  /** GHSA-hq66-cqwq-w95j: never run PDF JavaScript in Present. */
+  enableScripting: false
   stopAtErrors: false
   BinaryDataFactory: new (urls: PdfjsFactoryUrls) => PresentPdfjsBinaryDataFactory
 }
@@ -113,6 +115,8 @@ export function createPdfjsDocumentParams(
     useSystemFonts: false,
     // XFA is unused for slide PDFs and widens the parser surface.
     enableXfa: false,
+    // pdf.js annotation scripting is unused for slides and is the GHSA-hq66 vector.
+    enableScripting: false,
     stopAtErrors: false,
     BinaryDataFactory: PresentFactory,
   }

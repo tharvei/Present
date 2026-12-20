@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { assertSafePptxZip } from '@/lib/pptx-zip-guard'
 import type { ResolvedStageEngine } from '@/lib/stage-engine'
 
 export type ConnectorHeaviness = {
@@ -22,6 +23,7 @@ export const HI_FI_SLIDES_WITH_CONNECTORS = 3
 export async function analyzeConnectorHeaviness(
   source: ArrayBuffer,
 ): Promise<ConnectorHeaviness> {
+  assertSafePptxZip(source)
   const zip = await JSZip.loadAsync(source.slice(0))
   const slideNames = Object.keys(zip.files)
     .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))

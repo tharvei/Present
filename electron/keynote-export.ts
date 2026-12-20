@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { resolveSofficePath } from './libreoffice'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
+import { assertSafePptxZip } from '../src/lib/pptx-zip-guard'
 
 export const KEYNOTE_BUNDLE_ID = 'com.apple.iWork.Keynote'
 export const KEYNOTE_APP_PATH = '/Applications/Keynote.app'
@@ -76,13 +77,15 @@ export function keynoteExportAppleScript(): string {
     '  set outPath to item 2 of argv',
     `  with timeout of ${Math.floor(KEYNOTE_ATTEMPT_TIMEOUT_MS / 1000)} seconds`,
     `    tell application id "${KEYNOTE_BUNDLE_ID}"`,
-    '      repeat with d in (get documents)',
-    '        try',
-    '          close d saving no',
-    '        end try',
-    '      end repeat',
     '      set theDoc to open (POSIX file inPath)',
-    '      export theDoc to (POSIX file outPath) as Microsoft PowerPoint',
+    '      try',
+    '        export theDoc to (POSIX file outPath) as Microsoft PowerPoint',
+    '      on error errMsg number errNum',
+    '        try',
+    '          close theDoc saving no',
+    '        end try',
+    '        error errMsg number errNum',
+    '      end try',
     '      close theDoc saving no',
     '    end tell',
     '  end timeout',
@@ -338,7 +341,10 @@ export async function convertKeynoteToPptx(sourcePath: string): Promise<Uint8Arr
     if (hit.byteLength > MAX_PRESENTATION_BYTES) {
       throw new Error('File is too large to open.')
     }
-    if (isPptxZip(hit)) return new Uint8Array(hit)
+    if (isPptxZip(hit)) {
+      assertSafePptxZip(hit)
+      return new Uint8Array(hit)
+    }
   }
 
   const work = await fs.mkdtemp(path.join(os.tmpdir(), 'present-keynote-'))
@@ -386,6 +392,7 @@ export async function convertKeynoteToPptx(sourcePath: string): Promise<Uint8Arr
     if (!isPptxZip(bytes)) {
       throw new Error('Keynote conversion did not produce a valid PPTX package.')
     }
+    assertSafePptxZip(bytes)
     await fs.writeFile(cached, bytes, { mode: 0o600 })
     return new Uint8Array(bytes)
   } finally {

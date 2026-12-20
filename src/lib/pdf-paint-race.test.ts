@@ -47,4 +47,12 @@ describe('PDF paint / Draw race guards', () => {
     const paramsSrc = readFileSync(path.join(root, 'src/lib/pdfjs-document.ts'), 'utf8')
     expect(paramsSrc).toMatch(/enableXfa:\s*false/)
   })
+
+  it('disables pdf.js scripting and tears down via the loading task', () => {
+    const paramsSrc = readFileSync(path.join(root, 'src/lib/pdfjs-document.ts'), 'utf8')
+    expect(paramsSrc).toMatch(/enableScripting:\s*false/)
+    expect(pdfSrc).toMatch(/task\?\.destroy\(\)/)
+    expect(pdfSrc).not.toMatch(/loaded\.destroy\(\)/)
+    expect(pdfSrc).toMatch(/if \(cancelled\) return/)
+  })
 })

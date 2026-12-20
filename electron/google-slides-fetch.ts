@@ -4,6 +4,7 @@
  * fetches Google URLs (CSP connect-src is 'self').
  */
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
+import { assertSafePptxZip } from '../src/lib/pptx-zip-guard'
 import {
   GOOGLE_SLIDES_SHARE_HINT,
   googleSlidesDisplayName,
@@ -181,6 +182,7 @@ export async function fetchPublicGoogleSlidesPptx(rawUrl: string): Promise<Googl
       sawAuthWall = true
       continue
     }
+    assertSafePptxZip(buffer)
 
     const disposition = response.headers.get('content-disposition') ?? ''
     return {

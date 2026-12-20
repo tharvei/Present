@@ -1,6 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react'
 import '@/lib/pdfjs-runtime-polyfills'
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
+import {
+  getDocument,
+  GlobalWorkerOptions,
+  type PDFDocumentLoadingTask,
+  type PDFDocumentProxy,
+} from 'pdfjs-dist'
 import pdfWorkerUrl from '@/pdf.worker?worker&url'
 import { CameoSlot } from './CameoSlot'
 import { SpeakerNotesPanel } from './SpeakerNotesPanel'
@@ -106,13 +111,13 @@ export function PdfDeckWorkspace({
 
   useEffect(() => {
     let cancelled = false
-    let loaded: PDFDocumentProxy | null = null
+    let task: PDFDocumentLoadingTask | null = null
     void (async () => {
       try {
-        const task = getDocument(createPdfjsDocumentParams(source.slice(0)))
-        loaded = await task.promise
+        task = getDocument(createPdfjsDocumentParams(source.slice(0)))
+        const loaded = await task.promise
         if (cancelled) {
-          await loaded.destroy()
+          await task.destroy()
           return
         }
         setDoc(loaded)
@@ -128,12 +133,17 @@ export function PdfDeckWorkspace({
         )
         reportReady(loaded.numPages)
       } catch (err) {
-        reportError(err instanceof Error ? err.message : 'Failed to open PDF.')
+        // Strict Mode / source changes destroy the in-flight loading task.
+        if (cancelled) return
+        const message = err instanceof Error ? err.message : 'Failed to open PDF.'
+        if (/aborted/i.test(message)) return
+        reportError(message)
       }
     })()
     return () => {
       cancelled = true
-      void loaded?.destroy()
+      // pdf.js 6 removed PDFDocumentProxy.destroy(); tear down via the loading task.
+      void task?.destroy()
     }
   }, [source])
 

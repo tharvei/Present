@@ -34,6 +34,7 @@ import {
 import { blankStageLabel, cycleBlankStage, type BlankStageMode } from '@/lib/blank-stage'
 import { formatBridgeError, isKeynoteFileName } from '@/lib/bridge-error'
 import { isPdfBytes, isPdfFileName } from '@/lib/pdf-deck'
+import { assertSafePptxZip } from '@/lib/pptx-zip-guard'
 import { PdfDeckWorkspace } from './components/PdfDeckWorkspace'
 import presentIcon from '@/assets/present-icon.png'
 
@@ -243,6 +244,7 @@ export default function App() {
       const result = await window.present.fetchGoogleSlides(url)
       const copy = new Uint8Array(result.bytes.byteLength)
       copy.set(result.bytes)
+      assertSafePptxZip(copy)
       setDeck({
         filePath: result.sourceUrl,
         fileName: result.fileName,
@@ -289,6 +291,7 @@ export default function App() {
       const source = copy.buffer
       const kind: OpenDeck['kind'] =
         isPdfFileName(fileName) || isPdfBytes(copy) ? 'pdf' : 'pptx'
+      if (kind === 'pptx') assertSafePptxZip(copy)
       setDeck({
         filePath,
         fileName,
