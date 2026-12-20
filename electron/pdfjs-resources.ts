@@ -21,6 +21,9 @@ export type PdfjsResourceKind = keyof typeof PDFJS_RESOURCE_KINDS
 
 const KIND_SET = new Set<string>(Object.keys(PDFJS_RESOURCE_KINDS))
 
+/** Fonts / cmaps / wasm are small; cap IPC reads well below the deck limit. */
+export const MAX_PDFJS_RESOURCE_BYTES = 32 * 1024 * 1024
+
 /** Basename-only: no separators, no absolute paths, no traversal. */
 export function isSafePdfjsResourceFilename(filename: string): boolean {
   if (typeof filename !== 'string' || filename.length === 0 || filename.length > 256) {
@@ -86,6 +89,27 @@ export async function readPdfjsResource(
     throw new Error('pdf.js resource path escape.')
   }
 
-  const buf = await fs.readFile(resolved)
+  let realDir: string
+  let realFile: string
+  try {
+    realDir = await fs.realpath(allowedDir)
+    realFile = await fs.realpath(resolved)
+  } catch {
+    throw new Error('pdf.js resource not found.')
+  }
+  const realRel = path.relative(realDir, realFile)
+  if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
+    throw new Error('pdf.js resource path escape.')
+  }
+
+  const st = await fs.stat(realFile)
+  if (!st.isFile()) {
+    throw new Error('pdf.js resource is not a file.')
+  }
+  if (st.size <= 0 || st.size > MAX_PDFJS_RESOURCE_BYTES) {
+    throw new Error('pdf.js resource is too large.')
+  }
+
+  const buf = await fs.readFile(realFile)
   return new Uint8Array(buf)
 }

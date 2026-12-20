@@ -20,6 +20,7 @@ describe('pdfjs-document', () => {
     })
     expect(params.useSystemFonts).toBe(false)
     expect(params.useWorkerFetch).toBe(false)
+    expect(params.enableXfa).toBe(false)
     expect(params.cMapPacked).toBe(true)
     expect(params.cMapUrl).toMatch(/\/pdfjs\/cmaps\/$/)
     expect(params.standardFontDataUrl).toMatch(/\/pdfjs\/standard_fonts\/$/)

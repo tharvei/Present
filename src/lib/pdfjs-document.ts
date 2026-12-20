@@ -17,6 +17,8 @@ export type PdfjsDocumentInit = {
   wasmUrl: string
   useWorkerFetch: false
   useSystemFonts: false
+  enableXfa: false
+  stopAtErrors: false
   BinaryDataFactory: new (urls: PdfjsFactoryUrls) => PresentPdfjsBinaryDataFactory
 }
 
@@ -109,6 +111,9 @@ export function createPdfjsDocumentParams(
     useWorkerFetch: false,
     // Critical on Windows: system font substitution garbles PDF standard fonts.
     useSystemFonts: false,
+    // XFA is unused for slide PDFs and widens the parser surface.
+    enableXfa: false,
+    stopAtErrors: false,
     BinaryDataFactory: PresentFactory,
   }
 }

@@ -15,6 +15,7 @@ describe('Google OAuth removed (v0.3.0)', () => {
     const main = readFileSync(path.join(root, 'electron/main.ts'), 'utf8')
     const preload = readFileSync(path.join(root, 'electron/preload.ts'), 'utf8')
     expect(main).toMatch(/present:fetch-google-slides/)
+    expect(main).toMatch(/fetchPublicGoogleSlidesPptx/)
     expect(main).not.toMatch(/present:google-sign-in/)
     expect(main).not.toMatch(/Sign in with Google/)
     expect(main).not.toMatch(/exportDrivePptx/)

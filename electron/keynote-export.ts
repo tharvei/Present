@@ -12,6 +12,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { resolveSofficePath } from './libreoffice'
+import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
 export const KEYNOTE_BUNDLE_ID = 'com.apple.iWork.Keynote'
 export const KEYNOTE_APP_PATH = '/Applications/Keynote.app'
@@ -330,10 +331,13 @@ export async function convertKeynoteToPptx(sourcePath: string): Promise<Uint8Arr
 
   const hash = await fingerprint(sourcePath)
   const outDir = cacheDir()
-  await fs.mkdir(outDir, { recursive: true })
+  await fs.mkdir(outDir, { recursive: true, mode: 0o700 })
   const cached = path.join(outDir, `${hash}.pptx`)
   if (existsSync(cached)) {
     const hit = await fs.readFile(cached)
+    if (hit.byteLength > MAX_PRESENTATION_BYTES) {
+      throw new Error('File is too large to open.')
+    }
     if (isPptxZip(hit)) return new Uint8Array(hit)
   }
 
@@ -376,10 +380,13 @@ export async function convertKeynoteToPptx(sourcePath: string): Promise<Uint8Arr
     }
 
     const bytes = await fs.readFile(outPptx)
+    if (bytes.byteLength > MAX_PRESENTATION_BYTES) {
+      throw new Error('File is too large to open.')
+    }
     if (!isPptxZip(bytes)) {
       throw new Error('Keynote conversion did not produce a valid PPTX package.')
     }
-    await fs.writeFile(cached, bytes)
+    await fs.writeFile(cached, bytes, { mode: 0o600 })
     return new Uint8Array(bytes)
   } finally {
     await fs.rm(work, { recursive: true, force: true }).catch(() => undefined)

@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
 const UNIX_CANDIDATES = [
   'soffice',
@@ -155,10 +156,14 @@ export async function convertPptxToPdf(pptxBytes: Uint8Array): Promise<Uint8Arra
 
   const hash = createHash('sha256').update(pptxBytes).digest('hex').slice(0, 24)
   const outDir = cacheDir()
-  await fs.mkdir(outDir, { recursive: true })
+  await fs.mkdir(outDir, { recursive: true, mode: 0o700 })
   const cachedPdf = path.join(outDir, `${hash}.pdf`)
   if (existsSync(cachedPdf)) {
-    return new Uint8Array(await fs.readFile(cachedPdf))
+    const cached = await fs.readFile(cachedPdf)
+    if (cached.byteLength > MAX_PRESENTATION_BYTES) {
+      throw new Error('Raster PDF is too large to open.')
+    }
+    return new Uint8Array(cached)
   }
 
   const work = await fs.mkdtemp(path.join(os.tmpdir(), 'present-raster-'))
@@ -175,7 +180,10 @@ export async function convertPptxToPdf(pptxBytes: Uint8Array): Promise<Uint8Arra
       throw new Error('LibreOffice did not produce a PDF.')
     }
     const pdf = await fs.readFile(produced)
-    await fs.writeFile(cachedPdf, pdf)
+    if (pdf.byteLength > MAX_PRESENTATION_BYTES) {
+      throw new Error('Raster PDF is too large to open.')
+    }
+    await fs.writeFile(cachedPdf, pdf, { mode: 0o600 })
     return new Uint8Array(pdf)
   } finally {
     await fs.rm(work, { recursive: true, force: true }).catch(() => undefined)

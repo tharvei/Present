@@ -42,4 +42,9 @@ describe('PDF paint / Draw race guards', () => {
     expect(pdfSrc).toMatch(/createPdfjsDocumentParams/)
     expect(pdfSrc).not.toMatch(/getDocument\(\{\s*data:\s*source\.slice\(0\)\s*\}\)/)
   })
+
+  it('keeps pdf.js XFA disabled in document params', () => {
+    const paramsSrc = readFileSync(path.join(root, 'src/lib/pdfjs-document.ts'), 'utf8')
+    expect(paramsSrc).toMatch(/enableXfa:\s*false/)
+  })
 })
