@@ -35,7 +35,7 @@ On some hosts, Keynote still answers simple AppleEvents (`get name`) while `open
 | Topic | Behavior |
 | --- | --- |
 | Fidelity | Matches Apple’s PowerPoint export (or LibreOffice import). Transitions, some effects, and fonts may differ from Keynote play. |
-| Platform | **macOS + Keynote** is the supported open path. **Windows** product surface is PPTX/PDF/Link only (Open dialog does not list `.key`). LibreOffice may still import `.key` if `soffice` is installed; otherwise export PPTX/PDF on a Mac. |
+| Platform | **macOS + Keynote** is the supported open path. **Windows** product surface is PPTX/PDF/Markdown/Link (Open dialog does not list `.key`). LibreOffice may still import `.key` if `soffice` is installed; otherwise export PPTX/PDF on a Mac. |
 | MAS | Sandboxed Mac App Store builds generally **cannot** automate Keynote; use the Developer ID DMG, or export PPTX/PDF in Keynote and Open that file. |
 | Size | Source and exported PPTX still respect the 512 MiB open cap (package bundles are summed). |
 | Package vs file | Both single-file `.key` and package bundles are accepted; packages must look like iWork (`Index/` or `Data/`). |

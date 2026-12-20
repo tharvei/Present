@@ -13,6 +13,8 @@ Prefer this file (and package `LICENSE` texts under `node_modules`) when redistr
 | [@extend-ai/react-pptx](https://github.com/extend-hq/react-pptx) | MIT | Default PPTX/PPT parse + stage render + filmstrip thumbnails (Wasm) |
 | [@aiden0z/pptx-renderer](https://github.com/aiden0z/pptx-renderer) | Apache-2.0 | Optional / Auto-selected high-fidelity stage engine (connectors/paths) |
 | [jszip](https://github.com/Stuk/jszip) | MIT | PPTX zip scan for Auto connector heaviness |
+| [marked](https://github.com/markedjs/marked) | MIT | CommonMark/GFM parse for Markdown slides |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | MPL-2.0 OR Apache-2.0 | Sanitize Markdown slide HTML |
 | [pdfjs-dist](https://github.com/mozilla/pdf.js) | Apache-2.0 | PDF pages as slides |
 | [react](https://github.com/facebook/react) | MIT | UI |
 | [react-dom](https://github.com/facebook/react) | MIT | UI |

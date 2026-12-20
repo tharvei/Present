@@ -26,7 +26,7 @@ export type PresentApi = {
   ready: () => Promise<string | null>
   openDialog: () => Promise<string | null>
   openPath: (filePath: string) => Promise<string>
-  /** Read .pptx/.pdf bytes, or convert .key → PPTX bytes (Keynote/LibreOffice). */
+  /** Read .pptx/.pdf/.md bytes, or convert .key → PPTX bytes (Keynote/LibreOffice). */
   readFile: (filePath: string) => Promise<Uint8Array>
   /** Download Google Slides as PPTX via anonymous anyone-with-link export. */
   fetchGoogleSlides: (url: string) => Promise<GoogleSlidesFetchResult>

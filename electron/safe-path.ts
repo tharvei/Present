@@ -1,13 +1,13 @@
 /**
  * Validate presentation paths before main-process filesystem access.
- * Renderer-supplied paths must be regular .pptx / .pdf / .key (Keynote) only.
+ * Renderer-supplied paths must be regular .pptx / .pdf / .md / .markdown / .key (Keynote) only.
  */
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { MAX_PRESENTATION_BYTES } from '../src/lib/presentation-limits'
 
-const ALLOWED_EXT = new Set(['.pptx', '.pdf', '.key'])
+const ALLOWED_EXT = new Set(['.pptx', '.pdf', '.md', '.markdown', '.key'])
 
 /** Sum regular-file sizes under a Keynote package (bounded walk). */
 async function packageByteSize(root: string): Promise<number> {
@@ -55,7 +55,9 @@ export async function assertReadablePresentationPath(filePath: unknown): Promise
   const resolved = path.resolve(filePath)
   const ext = path.extname(resolved).toLowerCase()
   if (!ALLOWED_EXT.has(ext)) {
-    throw new Error('Only PowerPoint (.pptx), PDF (.pdf), or Keynote (.key) files can be opened.')
+    throw new Error(
+      'Only PowerPoint (.pptx), PDF (.pdf), Markdown (.md / .markdown), or Keynote (.key) files can be opened.',
+    )
   }
 
   let real: string
@@ -67,7 +69,9 @@ export async function assertReadablePresentationPath(filePath: unknown): Promise
 
   const realExt = path.extname(real).toLowerCase()
   if (!ALLOWED_EXT.has(realExt)) {
-    throw new Error('Only PowerPoint (.pptx), PDF (.pdf), or Keynote (.key) files can be opened.')
+    throw new Error(
+      'Only PowerPoint (.pptx), PDF (.pdf), Markdown (.md / .markdown), or Keynote (.key) files can be opened.',
+    )
   }
 
   const st = await fs.stat(real)
